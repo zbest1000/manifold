@@ -16,8 +16,8 @@
     "express-rate-limit": "^8.7.5",
     "helmet": "^7.2.0",
     "mqtt": "^5.16.1",
-    "node-opcua-client": "^2.187.34",
-    "pg": "^8.22.0",
+    "node-opcua-client": "^2.188.1",
+    "pg": "^8.23.1",
     "protobufjs": "^8.7.1",
     "socket.io": "^4.8.3",
     "undici": "^6.27.0"
@@ -27,9 +27,9 @@
     "aedes": "^1.2.0",
     "eslint": "^10.15.0",
     "globals": "^17.14.0",
-    "node-opcua": "^2.187.34",
+    "node-opcua": "^2.188.1",
     "nodemon": "^3.1.14",
-    "socket.io-client": "^4.8.3"
+    "socket.io-client": "^4.8.4"
   },
   "engines": {
     "node": ">=20.0.0"
