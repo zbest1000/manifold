@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Dependencies: `pg` 8.23.1, `zustand` 5.1.0, `react` and `react-dom` 19.3.1, `@playwright/test` 1.65.1, and the
+  server's test tooling (`aedes` 1.2.0, `socket.io-client` 4.8.4, `node-opcua` and `node-opcua-client` 2.188.1);
+  CI uses `actions/upload-artifact` 7.0.2. The client stays on ESLint 9 because `eslint-plugin-react` does not yet
+  support ESLint 10.
+
 ## [1.1.0] - 2026-11-26
 
 The first public release (1.0.0 below was recorded but never tagged or published).
