@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { engineAttention, isGrowing, recordPending, storageAttention } from '@/lib/attention';
+import { driverHostAttention, engineAttention, isGrowing, recordPending, storageAttention } from '@/lib/attention';
 
 describe('Overview: needs attention', () => {
   it('lists nothing when all is well', () => {
@@ -129,5 +129,32 @@ describe('storage degraded (GET /api/system/status)', () => {
     expect(items[0].detail).toContain('ENOSPC');
     expect(items[1].detail).toContain('3 writes to the alert history failed');
     expect(items[1].detail).toContain('not being saved');
+  });
+
+  it('says when the configuration was restored from a backup at start-up', () => {
+    const items = storageAttention({
+      status: 'ok',
+      storage: { profiles: { ok: true, recovered: { from: 'profiles.json.bak', reason: 'profiles.json was damaged (Unexpected end of JSON input)', corruptCopy: 'profiles.json.corrupt-2026-12-01T00-00-00-000Z' } } }
+    });
+    expect(items.map((i) => i.key)).toEqual(['storage-profiles-recovered']);
+    expect(items[0]).toMatchObject({ tone: 'warn', to: '/system' });
+    expect(items[0].detail).toContain('restored from profiles.json.bak');
+    expect(items[0].detail).toContain('profiles.json.corrupt-2026-12-01T00-00-00-000Z');
+  });
+});
+
+describe('parked driver hosts (GET /api/devices hosts)', () => {
+  it('lists parked hosts only, with the reason and a link to the Devices page', () => {
+    const items = driverHostAttention({
+      modbus: { state: 'parked', restarts: 6, deviceIds: ['a', 'b'], lastExit: { reason: 'killed by SIGABRT' } },
+      s7: { state: 'running', restarts: 0, deviceIds: ['c'] },
+      bacnet: { state: 'backoff', restarts: 1, deviceIds: ['d'] }
+    });
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({ key: 'host-parked-modbus', tone: 'bad', what: 'Driver host modbus', to: '/devices' });
+    expect(items[0].detail).toContain('6 restarts');
+    expect(items[0].detail).toContain('2 devices not polling');
+    expect(items[0].detail).toContain('SIGABRT');
+    expect(driverHostAttention(undefined)).toEqual([]);
   });
 });

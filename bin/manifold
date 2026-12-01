@@ -1,0 +1,123 @@
+#!/bin/sh
+# Manifold launcher (Linux, macOS, any POSIX shell).
+#
+#   bin/manifold                    start the server in the foreground (Ctrl+C stops it cleanly)
+#   bin/manifold --check            check the configuration, the data directory and the port; start nothing
+#   bin/manifold --version          print the version
+#   bin/manifold --print-token-help explain how to create and set the access token
+#
+# Settings come from the environment, then from an env file: MANIFOLD_ENV_FILE if set, otherwise
+# manifold.env next to this folder (see manifold.env.example). A variable already set in the
+# environment wins over the file. Lines are KEY=VALUE; # starts a comment; nothing is executed.
+#
+# Node.js: MANIFOLD_NODE if set (the service installers set it), otherwise `node` on the PATH.
+# The data directory defaults to <this folder>/data when MANIFOLD_DATA_DIR is not set.
+#
+# Exit codes: those of the server (docs/wiki/Operations.md), plus 8 when Node.js is missing or too old.
+
+set -eu
+
+# This folder (the one holding bin/, server/, client/), following a symlinked launcher.
+self=$0
+while [ -L "$self" ]; do
+  link=$(readlink "$self")
+  case $link in
+    /*) self=$link ;;
+    *) self=$(dirname "$self")/$link ;;
+  esac
+done
+APP_DIR=$(cd "$(dirname "$self")/.." && pwd -P)
+
+# ---- env file (before the Node.js lookup: it may set MANIFOLD_NODE) --------------------------
+env_file=${MANIFOLD_ENV_FILE:-$APP_DIR/manifold.env}
+if [ -n "${MANIFOLD_ENV_FILE:-}" ] && [ ! -r "$env_file" ]; then
+  echo "manifold: MANIFOLD_ENV_FILE=$env_file cannot be read" >&2
+  exit 1
+fi
+if [ -r "$env_file" ]; then
+  # shellcheck disable=SC2162 # backslashes are kept on purpose (Windows paths, regexes)
+  while IFS= read line || [ -n "$line" ]; do
+    line=$(printf '%s' "$line" | tr -d '\r')
+    case $line in
+      '' | '#'*) continue ;;
+    esac
+    line=${line#export }
+    key=${line%%=*}
+    [ "$key" = "$line" ] && continue # no '='
+    key=$(printf '%s' "$key" | tr -d ' \t')
+    case $key in
+      '' | [0-9]* | *[!A-Za-z0-9_]*) echo "manifold: ignoring a line in $env_file (\"$key\" is not a variable name)" >&2; continue ;;
+    esac
+    val=${line#*=}
+    # Trim surrounding blanks and one pair of matching quotes.
+    val=$(printf '%s' "$val" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')
+    case $val in
+      \"*\") val=${val#\"}; val=${val%\"} ;;
+      \'*\') val=${val#\'}; val=${val%\'} ;;
+    esac
+    # The environment wins: only set what is not set already.
+    if eval "[ -z \"\${$key+x}\" ]"; then
+      export "$key=$val"
+    fi
+  done < "$env_file"
+fi
+
+: "${MANIFOLD_DATA_DIR:=$APP_DIR/data}"
+export MANIFOLD_DATA_DIR
+
+# ---- Node.js -----------------------------------------------------------------------------
+NODE=${MANIFOLD_NODE:-node}
+if ! command -v "$NODE" >/dev/null 2>&1; then
+  echo "manifold: Node.js was not found ($NODE). Install Node.js 20.19 or newer (https://nodejs.org, the LTS version)," >&2
+  echo "          or set MANIFOLD_NODE to the full path of the node program." >&2
+  exit 8
+fi
+if ! "$NODE" -e 'const [a,b]=process.versions.node.split(".").map(Number);process.exit(a>20||(a===20&&b>=19)?0:1)' 2>/dev/null; then
+  echo "manifold: Node.js $("$NODE" --version 2>/dev/null || echo '(unknown version)') is too old. Manifold needs Node.js 20.19 or newer (https://nodejs.org, the LTS version)." >&2
+  exit 8
+fi
+
+version() {
+  if [ -r "$APP_DIR/VERSION" ]; then cat "$APP_DIR/VERSION"; else "$NODE" -p "require('$APP_DIR/server/package.json').version"; fi
+}
+
+case "${1:-}" in
+  --version | -v)
+    echo "manifold $(version)"
+    exit 0
+    ;;
+  --check)
+    exec "$NODE" "$APP_DIR/server/tools/check.js"
+    ;;
+  --print-token-help)
+    cat <<EOF
+Manifold access token
+
+Without a token Manifold answers only on this machine (http://localhost:5000). To use it from
+other computers, give it a token: a long random secret that the browser asks for once.
+
+1. Create a token:
+     $NODE -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+2. Put it in the settings file as   MANIFOLD_AUTH_TOKEN=<the token>
+     Linux service:    /etc/manifold/manifold.env        (then: sudo systemctl restart manifold)
+     macOS service:    /usr/local/etc/manifold/manifold.env
+                       (then: sudo launchctl kickstart -k system/com.manifold.server)
+     Windows service:  C:\\ProgramData\\Manifold\\manifold.env  (then restart the "Manifold" task)
+     Docker:           .env next to compose.yml          (then: docker compose up -d)
+     This folder:      $APP_DIR/manifold.env
+3. Restart Manifold. It then listens on every network interface (MANIFOLD_HOST to choose one)
+   and the web page asks for the token.
+
+Keep the token secret: anyone who has it can change the configuration. Readers only:
+MANIFOLD_VIEWER_TOKEN gives read-only access. Several people: MANIFOLD_TOKENS (see manifold.env.example).
+EOF
+    exit 0
+    ;;
+  --help | -h)
+    sed -n '2,17p' "$self" | sed 's/^# \{0,1\}//'
+    exit 0
+    ;;
+esac
+
+cd "$APP_DIR/server"
+exec "$NODE" "$APP_DIR/server/index.js" "$@"

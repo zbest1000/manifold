@@ -29,6 +29,17 @@ router.get('/', (req, res) => {
   res.json({ devices: devices.list(), hosts: devices.hosts(), protocols: devices.protocols() });
 });
 
+// POST /api/devices/hosts/:hostId/resume — restart a driver host the supervisor parked after
+// repeated crashes (state 'parked' in GET /api/devices hosts). 409 when the host is not parked.
+router.post('/hosts/:hostId/resume', (req, res) => {
+  const { devices } = req.app.locals.services;
+  const hostId = String(req.params.hostId);
+  const host = devices.hosts()[hostId];
+  if (!host) return res.status(404).json({ error: `no driver host '${hostId}'` });
+  if (!devices.resumeHost(hostId)) return res.status(409).json({ error: `driver host '${hostId}' is ${host.state}, not parked` });
+  res.json({ ok: true, host: devices.hosts()[hostId] || null });
+});
+
 // POST /api/devices/test { device } — one-off connect with an unsaved config
 router.post('/test', async (req, res) => {
   const { devices } = req.app.locals.services;

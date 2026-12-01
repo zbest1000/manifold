@@ -1,5 +1,6 @@
 # Release pipeline: on a v* tag, build and push the Docker image to GHCR,
-# then create a GitHub Release for the tag.
+# build the release archives (manifold-<version>.tar.gz / .zip + SHA256SUMS),
+# then create a GitHub Release for the tag with those archives attached.
 name: Release
 
 on:
@@ -78,11 +79,29 @@ jobs:
               echo "See [CHANGELOG.md](https://github.com/${GITHUB_REPOSITORY}/blob/${GITHUB_REF_NAME}/CHANGELOG.md) for the full changelog."
               echo
               echo "Docker image: \`ghcr.io/${GITHUB_REPOSITORY_OWNER}/manifold:${GITHUB_REF_NAME#v}\` (also tagged \`latest\`)."
+              echo
+              echo "Without Docker: download \`manifold-${GITHUB_REF_NAME#v}.tar.gz\` (Linux, macOS) or \`manifold-${GITHUB_REF_NAME#v}.zip\` (Windows) below; it needs only Node.js 20.19 or newer. \`INSTALL.txt\` inside says how to install it as a service. Check the download against \`SHA256SUMS\`."
             } > "$RUNNER_TEMP/release-notes.md"
           fi
+
+      # The download for people without Docker: manifold-<version>.tar.gz / .zip (app, production
+      # dependencies, built UI, launchers, service files; needs only Node.js) and SHA256SUMS.
+      # The same script and check run on every pull request (ci.yml, release-bundle).
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22.x
+      - name: Build the release archives
+        run: |
+          SOURCE_DATE_EPOCH=$(git log -1 --format=%ct) node scripts/package-release.mjs --out "$RUNNER_TEMP/release"
+      - name: Unpack, start and stop the archive
+        run: node scripts/verify-release-bundle.mjs "$RUNNER_TEMP/release"
 
       - name: Create release
         uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
         with:
           generate_release_notes: true
           body_path: ${{ runner.temp }}/release-notes.md
+          files: |
+            ${{ runner.temp }}/release/manifold-*.tar.gz
+            ${{ runner.temp }}/release/manifold-*.zip
+            ${{ runner.temp }}/release/SHA256SUMS

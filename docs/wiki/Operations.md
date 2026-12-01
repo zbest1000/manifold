@@ -383,46 +383,366 @@ in the [CHANGELOG's upgrade notes](https://github.com/zbest1000/manifold/blob/ma
 | IoT devices / tags per broker | 2,000 / 50,000 | `MANIFOLD_IOT_MAX_DEVICES`, `MANIFOLD_IOT_MAX_TAGS` | New devices or tags are not added and the drop is counted |
 | Alert history on disk | 8 MiB (two segments) | `MANIFOLD_ALERT_HISTORY_MAX_BYTES` | The oldest events are dropped |
 | Trends CSV export | 1,000,000 rows | `MANIFOLD_EXPORT_MAX_ROWS` | The file stops with a `# Truncated` line |
+| Historian outbox in memory | 5,000 points per historian | (fixed) | The oldest queued points go to the spill files on disk (nothing is dropped) |
+| Historian outbox on disk | 20 MiB per historian | (fixed) | The historian's drop policy decides: drop new points (default) or the oldest; counted as `dropped` with the reason in `lastError`, shown on the Overview |
+| Dead letters | 5 MiB per historian | (fixed) | The oldest dead letters are evicted and counted |
+| A file recording | 50 MiB (two segments) | per recording (`maxBytes`) | The older segment is replaced; recording continues |
+| Audit log | 10 MiB per file, 5 files | `MANIFOLD_AUDIT_MAX_BYTES`, `MANIFOLD_AUDIT_KEEP` | The oldest file is dropped |
+| Driver process heap | 512 MiB per driver process | `MANIFOLD_DRIVER_MAX_HEAP_MB` (0 = Node.js default) | That driver process dies of heap exhaustion and is restarted with backoff, then parked |
+| Shutdown | 10 s | `MANIFOLD_SHUTDOWN_TIMEOUT_MS` | The process writes the configuration and exits 2 |
+| Flush after a fatal error | 3 s | `MANIFOLD_CRASH_FLUSH_MS` | The process exits 1 without waiting longer |
+| Event-loop lag warning | 1000 ms | `MANIFOLD_EVENT_LOOP_WARN_MS` | A warning in the log (at most once a minute) |
 
 See the full list of settings in the
 [README](https://github.com/zbest1000/manifold#configuration).
 
 ## Data directory
 
-`MANIFOLD_DATA_DIR` (default `server/data/`) holds profiles, history
-snapshots, outbox spill, recordings, the audit log, and the OPC UA PKI
-(`pki/` — Manifold's application certificate and the trusted/rejected server
-certificate stores) — written 0600/0700.
+`MANIFOLD_DATA_DIR` holds everything Manifold remembers. Default: `server/data/` when started with
+`npm start`, `<release folder>/data` when started with `bin/manifold`, `/var/lib/manifold` (Linux
+service), `/usr/local/var/manifold` (macOS service), `C:\ProgramData\Manifold\data` (Windows),
+`/data` (Docker image). Files are written 0600 and folders 0700.
+
+| File or folder | What it is | How it is written |
+|---|---|---|
+| `profiles.json` | the whole configuration (brokers, devices, mappings, routes, historians, alert rules, ...) | replaced atomically; previous version kept as `profiles.json.bak`, time-spaced copies `profiles.json.bak.1` ... `.5` |
+| `outbox/` | historian points waiting for delivery (`<historian>.<seq>.seg`), the delivery cursor (`<historian>.cursor`), dead letters | segments append-only and fsynced; cursor replaced atomically |
+| `alerts.jsonl`, `alerts.jsonl.1` | alert history | append-only |
+| `recordings/` | file recordings | append-only |
+| `audit.jsonl`, `.1` ... | audit log | append-only, one write per line |
+| `binding-retained.json` | retained topics owned by mappings | replaced atomically |
+| `history.json` | recent messages per broker, for the detail views after a restart | replaced atomically |
+| `pki/` | OPC UA application certificate, private key and trust lists | written by the OPC UA library |
+| `manifold.lock` | which process uses the directory (see [One Manifold per data directory](#one-manifold-per-data-directory)) | created at start, removed at exit |
 
 > ⚠️ The profiles file contains connection credentials, and `pki/own/private`
-> holds the OPC UA private key. Protect the host, and back the directory up
-> if your DataOps config matters.
+> holds the OPC UA private key. Protect the host, and back the directory up.
 
-**How `profiles.json` is protected.** Changes are coalesced (all edits in one
-tick make one write) and written as temp file, `fsync`, rename, then a
-directory `fsync`, so a crash leaves the old or the new complete file, never an
-empty one. Rotating backups `profiles.json.bak.1` … `.5` (newest first) are cut
-from the previous good file, at most one per minute so a burst of edits cannot
-push every good copy out. On startup, a corrupt or missing file is **recovered
-from the newest valid backup** (loudly, in the log: changes since that backup
-are lost), after the bad file is kept as `profiles.json.bak`. Pending writes
-are flushed on shutdown and on exit; a hard kill (SIGKILL, power loss) can lose
-only the edits of the current instant.
+**When the data directory cannot be written** (disk full, permissions, a read-only mount): a
+configuration change is still applied to the running server, but the request that made it is
+answered **503** with `"code": "not-persisted"` instead of 2xx, so the UI and scripts see that it was
+not saved. `GET /api/system/status` answers `"status": "degraded"` with `storage.profiles`
+(configuration) and `storage.alertJournal` (alert history) saying which store failed and why;
+Overview lists each under **Needs attention** and the Health page shows a banner *Storage degraded:
+changes are not being saved*. The server keeps serving. Free space or fix the permissions: the next
+save writes everything held in memory. Until then, those changes are lost on restart. At start-up
+an unwritable or missing-and-uncreatable data directory stops the server with exit code 5 and a
+message naming the directory and the user.
 
-**When the data directory cannot be written** (disk full, permissions, a read-only mount),
-saves still answer OK but only change the running server. `GET /api/system/status` then
-answers `"status": "degraded"` with `storage.profiles` (configuration) and
-`storage.alertJournal` (alert history) saying which store failed and why; Overview lists
-each under **Needs attention** and the Health page shows a banner *Storage degraded:
-changes are not being saved*. Free space or fix the permissions: the next save writes
-everything again. Until then, changes are lost on restart.
+## Running as a service
+
+Manifold is one Node.js process (plus one child process per device-driver protocol, which it starts
+and stops itself). Run it under a service manager so it starts at boot and is restarted when it
+exits. Everything below is in the `service/` folder of the release archive and the repository.
+The release archives (`manifold-<version>.tar.gz` for Linux and macOS, `.zip` for Windows) need only
+Node.js 20.19 or newer; each contains `INSTALL.txt` with the shortest instructions.
+
+| Platform | Files | Install | Verified |
+|---|---|---|---|
+| Linux (systemd) | `service/linux/manifold.service`, `install.sh` | `sudo ./service/linux/install.sh` | unit checked with `systemd-analyze verify` and `systemd-analyze security` (exposure 4.8, "OK"); script checked with shellcheck and `--dry-run`. Not run under a real systemd yet |
+| Docker | `service/docker/compose.yml`, `.env.example` | `docker compose up -d` | compose file checked with `docker compose config`; the server checked as a non-root user with a read-only app folder and no writable temp folder. The image was not built or run here |
+| Windows | `service/windows/install.ps1`, `uninstall.ps1`, `run-manifold.ps1` | `.\service\windows\install.ps1` (as administrator) | **not tested on Windows**; reviewed line by line |
+| macOS (launchd) | `service/macos/com.manifold.server.plist`, `install.sh` | `sudo ./service/macos/install.sh` | **not tested on macOS**; plist parsed as a property list, script checked with shellcheck and `--dry-run` |
+| Any, by hand | `bin/manifold`, `bin/manifold.cmd` | `./bin/manifold` | tested (`server/test/launcher.test.js`, release bundle check) |
+
+### The launcher: `bin/manifold`
+
+`bin/manifold` (Linux, macOS) and `bin\manifold.cmd` (Windows) check the Node.js version (exit 8 with
+a message when it is missing or older than 20.19), load a settings file and start the server in the
+foreground. The settings file is `MANIFOLD_ENV_FILE` if set, otherwise `manifold.env` next to `bin/`;
+lines are `KEY=VALUE`, `#` starts a comment, nothing in it is executed, and a variable already set
+in the environment wins. `manifold.env.example` lists every common setting. Without
+`MANIFOLD_DATA_DIR` the launcher uses `<release folder>/data`. `MANIFOLD_NODE` names the Node.js
+program when `node` on the PATH is not the right one (the service installers set it).
+
+```bash
+bin/manifold --version             # manifold 1.1.0
+bin/manifold --check               # Node.js, data directory, lock, profiles.json, port, UI; starts nothing
+bin/manifold --print-token-help    # how to create and set the access token
+```
+
+`--check` exits 0 when everything passed and 1 otherwise, and prints what would start, for example
+`Would start: Manifold 1.1.0 on 0.0.0.0:5000, data directory /var/lib/manifold, token required.`
+
+### Linux (systemd)
+
+```bash
+tar -xzf manifold-1.1.0.tar.gz
+cd manifold-1.1.0
+sudo ./service/linux/install.sh
+```
+
+`install.sh` checks it runs as root, that systemd is running and that Node.js 20.19+ is installed
+system-wide (not under `/root` or `/home`, which the service account cannot use, for example a
+`nvm` install); creates the system user `manifold`; copies the app to `/opt/manifold` (owned by root,
+read-only for the service); creates `/var/lib/manifold` (0700, owned by `manifold`); writes
+`/etc/manifold/manifold.env` (0600, root) with a freshly generated 64-character token **only if that
+file does not exist**, and prints the token once; installs `/etc/systemd/system/manifold.service`
+plus a drop-in `manifold.service.d/10-node.conf` that pins the Node.js program it checked; enables
+and starts the service; waits up to 60 s for `/ready`; prints the address. Running it again is safe.
+
+| Command | What it does |
+|---|---|
+| `sudo ./service/linux/install.sh --upgrade` | from the new version's folder: stop, replace `/opt/manifold`, start, wait for `/ready`. Settings and data are kept |
+| `sudo ./service/linux/install.sh --uninstall` | stop, disable, remove the unit and `/opt/manifold`. Keeps `/etc/manifold` and `/var/lib/manifold` |
+| `sudo ./service/linux/install.sh --uninstall --purge` | also removes the settings, the data and the `manifold` user |
+| `./service/linux/install.sh --dry-run [--upgrade\|--uninstall]` | prints every action, changes nothing, needs no root |
+| `systemctl status manifold`, `journalctl -u manifold -f` | state and log (the log goes to the journal) |
+| `sudo systemctl restart manifold` | after editing `/etc/manifold/manifold.env` |
+
+The unit: `Restart=always` with `RestartSec=2` growing to 60 s while it keeps failing
+(`RestartSteps`, `RestartMaxDelaySec`; systemd 254 or newer, older versions warn about the two keys
+and use a fixed 2 s) and `StartLimitIntervalSec=0`, so it never gives up for good. `KillMode=mixed`:
+SIGTERM goes to Manifold only, which stops its driver processes and flushes its files; whatever is
+left after `TimeoutStopSec=20` gets SIGKILL. Hardening: `NoNewPrivileges`, an empty
+`CapabilityBoundingSet` (Modbus 502 and S7 102 are outbound connections, BACnet/SNMP/CoAP use
+ephemeral UDP ports: no capability is needed), `ProtectSystem=strict` with
+`ReadWritePaths=/var/lib/manifold`, `ProtectHome`, `PrivateTmp`, `PrivateDevices`, kernel and
+cgroup protection, `RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK` (netlink lists the
+network interfaces for Discovery), `LockPersonality`, `UMask=0077`, `LimitNOFILE=65536`.
+`MemoryDenyWriteExecute` is not set (it breaks Node.js); `MemoryMax` is left as a commented
+suggestion to size per plant. Listening on a port below 1024 is not possible with this unit (no
+`CAP_NET_BIND_SERVICE`): keep 5000 and put a reverse proxy in front for 80/443.
+
+### Docker
+
+```bash
+cd manifold-1.1.0/service/docker      # or copy compose.yml and .env.example anywhere
+cp .env.example .env                  # then set MANIFOLD_AUTH_TOKEN= in .env (openssl rand -hex 32)
+docker compose up -d
+docker compose ps                     # "healthy" once /ready answers
+```
+
+`compose.yml` pins the image to the release (`ghcr.io/zbest1000/manifold:1.1.0`; to upgrade, change
+the tag and run `docker compose up -d`), restarts with `unless-stopped`, runs with `init: true`,
+reads the token from `.env` and **refuses to start without one**, publishes the port on
+`127.0.0.1` only (change `"127.0.0.1:5000:5000"` to `"5000:5000"` to reach it from the network),
+keeps the data in the named volume `manifold-data`, runs with a read-only root file system and a
+tmpfs `/tmp`, drops every capability, sets `no-new-privileges`, gives the shutdown 20 s
+(`stop_grace_period`) and checks health with `/ready`. The image runs as the `node` user with the
+app files owned by root (so the app folder is read-only to the server) and has `tini -s` as PID 1,
+which forwards signals and reaps orphans whether or not Docker adds its own init. The image's
+`HEALTHCHECK` uses `/ready` too.
+
+### Windows
+
+Windows services must implement the Service Control Manager protocol, which Node.js does not, so
+`sc.exe create ... binPath= node.exe` produces a service that fails to start (error 1053). Three
+ways remain:
+
+1. **A scheduled task** (what `install.ps1` does; nothing extra to download): the task `Manifold`
+   starts at boot as the built-in `LOCAL SERVICE` account (no password, few rights) and runs
+   `service\windows\run-manifold.ps1`, which loads `C:\ProgramData\Manifold\manifold.env`, starts
+   Node.js, and starts it again 2 s after it exits, backing off to 60 s while it keeps failing (a
+   run of more than 5 minutes resets the pause). Task Scheduler restarts the supervisor itself every
+   minute should it stop. Drawbacks: it does not appear in `services.msc`; stopping the task is a
+   hard stop, because Windows has no SIGTERM (Manifold's files are written to survive that, see
+   below; historian points still in memory can be lost).
+2. **NSSM or WinSW**, which you download yourself: a real Windows service that runs `node.exe
+   server\index.js` and, on stop, sends Ctrl+C, which Manifold handles as a graceful shutdown. Point
+   it at `C:\Program Files\Manifold\server\index.js`, set the working folder to `...\server`, set
+   `MANIFOLD_DATA_DIR` and your token as environment variables, and set restart on exit.
+3. Plain `sc.exe` with `node.exe`: does not work (above).
+
+```text
+# PowerShell, "Run as administrator", in the unzipped manifold-1.1.0 folder
+Set-ExecutionPolicy -Scope Process Bypass
+.\service\windows\install.ps1
+```
+
+`install.ps1` checks Node.js 20.19+ (installed for all users), copies the app to
+`C:\Program Files\Manifold`, creates `C:\ProgramData\Manifold\manifold.env` with a fresh token if it
+does not exist (readable by Administrators, SYSTEM and LOCAL SERVICE only), gives LOCAL SERVICE
+write access to `C:\ProgramData\Manifold\data` and `...\logs`, registers and starts the task, waits
+for `/ready`, and prints the address, the token and the firewall command to allow the port. Running
+it again from a newer folder upgrades. Log: `C:\ProgramData\Manifold\logs\manifold.log` (rotated at
+10 MB, three old files). Restart after changing the settings: `Stop-ScheduledTask Manifold;
+Start-ScheduledTask Manifold`. Remove: `& 'C:\Program Files\Manifold\service\windows\uninstall.ps1'`
+(add `-Purge` to delete settings and data). **Not tested on Windows.**
+
+### macOS (launchd)
+
+```bash
+tar -xzf manifold-1.1.0.tar.gz
+cd manifold-1.1.0
+sudo ./service/macos/install.sh
+```
+
+Creates the hidden user `_manifold`, copies the app to `/usr/local/manifold`, writes
+`/usr/local/etc/manifold/manifold.env` (0600) with a fresh token if it does not exist, installs
+`/Library/LaunchDaemons/com.manifold.server.plist` (`KeepAlive`, `ThrottleInterval` 10 s,
+`ExitTimeOut` 20 s, log `/usr/local/var/log/manifold/manifold.log`) and starts it. Data:
+`/usr/local/var/manifold`. Restart: `sudo launchctl kickstart -k system/com.manifold.server`.
+Remove: `sudo ./service/macos/install.sh --uninstall [--purge]`. **Not tested on macOS.**
+
+### Health endpoints
+
+| Endpoint | Meaning | Token |
+|---|---|---|
+| `GET /health` | liveness: the process answers | never needed |
+| `GET /ready` | readiness: 200 `{"status":"ready"}` once every store is loaded and the HTTP listener is up; 503 `{"status":"stopping"}` once a shutdown has begun | never needed |
+
+Service managers, load balancers and container orchestrators should use `/ready` (the Docker
+`HEALTHCHECK`, `compose.yml` and the install scripts do). `GET /api/system/status` (token needed)
+adds the process facts: version, pid, start time, data directory, readiness, event-loop lag, and
+`notices` when the configuration was restored from a backup or a stale lock was taken over.
+
+### Exit codes
+
+Every service manager above restarts on any exit; the code says why it stopped.
+
+| Code | Meaning |
+|---|---|
+| 0 | clean shutdown after SIGTERM or SIGINT |
+| 1 | fatal internal error (`uncaughtException` / `unhandledRejection`): logged with the stack, durable state flushed, exit so a clean process starts |
+| 2 | shutdown forced: a second SIGTERM/SIGINT, or the shutdown took longer than `MANIFOLD_SHUTDOWN_TIMEOUT_MS` |
+| 3 | the port is already in use |
+| 4 | the port or address cannot be bound (permission denied, `MANIFOLD_HOST` not on this machine) |
+| 5 | the data directory cannot be created or written |
+| 6 | another Manifold is using the data directory |
+| 7 | `profiles.json` is damaged and no backup could be restored |
+| 8 | Node.js missing or older than 20.19 (`bin/manifold`) |
+
+Codes 3 to 8 print one line starting `[manifold] FATAL:` that says what to do.
+
+### Shutdown and crash policy
+
+**SIGTERM or SIGINT** (`systemctl stop`, `docker stop`, Ctrl+C): readiness turns 503, the listener
+stops accepting connections and idle keep-alive connections and sockets are closed; then, in order,
+the history snapshot, the alert journal, pipelines and recordings (files closed), the historian
+outbox (a short last delivery attempt, at most 3 s, then every point still in memory is written to
+the spill files), the engines, the driver processes (asked to stop, SIGKILL after 3 s), Sparkplug
+death certificates, historian pools, the audit log, MQTT, OPC UA, a final configuration write; exit
+0. All of it within `MANIFOLD_SHUTDOWN_TIMEOUT_MS` (default 10 000 ms) or the process writes the
+configuration and exits 2, naming the step that hung. A second signal exits 2 at once (after writing
+the configuration).
+
+**A fatal error** (an exception or a rejected promise nothing handled): the process is in an unknown
+state and does not limp on. It logs the error with its stack, stops accepting connections, writes
+the configuration, spills queued historian points, flushes the alert journal and the recordings
+(at most `MANIFOLD_CRASH_FLUSH_MS`, default 3000 ms) and exits 1; the service manager starts a fresh
+process. **Errors a client can trigger are contained where they happen** and never reach that
+point: a rejected promise or a throw in any HTTP route answers that request with 500 (Express 4 used
+to drop such rejections, so one `POST /api/historians` with the id `__proto__` ended the process),
+and a malformed Socket.IO packet (for example `null` where an object is expected, which used to end
+the process) is answered with an `error-message` event on that socket and counted
+(`process.socketErrors` in `/api/system/status`).
+
+**Listen errors** (port in use, permission denied, wrong address) and **start-up errors** (data
+directory, lock, damaged configuration) print one line and exit with the codes above.
+
+### One Manifold per data directory
+
+Two servers writing the same `profiles.json`, outbox and journals would corrupt them, so the
+server takes `<data dir>/manifold.lock` before it opens anything. The lock holds the pid, the
+process start time (Linux), the host name, the start date and the version; it is created atomically
+and refreshed every 10 s. A second instance on the same directory exits 6 with
+`[manifold] FATAL: another Manifold (pid ... on ..., started ...) is already using the data directory ...`.
+A lock left by a process that died without removing it (SIGKILL, power cut, OOM kill) is taken over
+automatically, with a warning in the log and a notice in `/api/system/status`, when: the recorded pid
+is not running; it is this process's own pid (a container restarted with the same pid); on Linux,
+the process now running under that pid started at another time (the pid was reused); or the lock
+belongs to another host and has not been refreshed for 60 s (a data directory on a network share, or
+a re-created container with a new host name). If you are certain no Manifold runs and it still
+refuses, delete `manifold.lock`.
+
+## What happens when it crashes or the power fails
+
+What is guaranteed, and how it is checked: `server/test/crash-recovery.test.js` kills the real
+server with SIGKILL at random moments under load (configuration saves, a pipeline into a historian
+that goes down and up, an alert rule, a recording, a Modbus device and a mapping) and restarts it, 25
+times in every test run (`MANIFOLD_KILL_ITERATIONS` for more), then stops it with SIGTERM under load.
+A run of 200 kills (December 2026) lost no acknowledged configuration change and no point that was on
+disk; the SIGTERM at the end lost nothing.
+
+- **Configuration.** A change is written to disk (temp file, fsync, rename, directory fsync) before
+  its HTTP answer is sent, so a change that was answered 2xx survives a crash or power cut at any
+  moment; a crash leaves `profiles.json` as the version before or after the last write, never a mix
+  or an empty file. On start, a damaged `profiles.json` is copied aside as
+  `profiles.json.corrupt-<timestamp>` and the newest valid of `profiles.json.bak` (the previous
+  version, kept on every save) and `profiles.json.bak.1..5` (time-spaced copies) is restored, with a
+  line in the log, a notice in `/api/system/status` and an item on the Overview. If none is valid the
+  server **refuses to start** (exit 7) and leaves the files where they are, rather than start a plant
+  with an empty configuration; restore a backup, or move `profiles.json` (and its `.bak` files) away
+  to start empty on purpose. A missing `profiles.json` with backups present is restored from them; a
+  missing one with no backups is a first start.
+- **Historian points (store-and-forward).** A point is durable from the moment it is in the outbox
+  spill on disk: when a write to the historian fails, when the memory queue overflows, and at every
+  clean shutdown or fatal-error exit. A durable point is delivered at least once; it is delivered
+  twice only when the crash came after the historian accepted its batch and before the cursor was
+  updated (at most one batch, 1000 points, per crash). Points still in memory, not yet sent and not
+  yet spilled, are lost on a hard kill or power cut: up to one flush interval (2 s) of traffic, or up
+  to 5000 queued points per historian while a write to a slow historian is in flight. A clean stop
+  loses none of them.
+- **Alert history, recordings, audit log** are append-only. A crash can tear the last line; readers
+  skip a torn line and the next record starts on a new line. The alert journal writes every 250 ms,
+  so up to 250 ms of alert events can be lost on a hard kill; active alarms are then ended by the
+  restart (`ended by restart` in the history).
+- **Temp files** of an interrupted write (`*.tmp`) are deleted at the next start.
+- **After a restart** saved brokers, OPC UA servers and devices reconnect on their own (OPC UA with
+  backoff), mappings and routes resume, and the driver processes of the killed server are gone (they
+  exit as soon as the channel to their parent closes; the kill test checks this after every kill).
+
+A power cut is covered by the same fsync discipline; it was not tested by cutting power. Disks or
+controllers that acknowledge writes they have only cached can still lose the last writes.
+
+### Device drivers that crash, hang or leak
+
+Each driver protocol runs in its own child process (see [Device drivers in
+operation](#device-drivers-in-operation)). A driver process that crashes, stops answering heartbeats
+(killed after three missed heartbeats) or exhausts its heap (each driver process is capped at
+`MANIFOLD_DRIVER_MAX_HEAP_MB`, default 512 MiB, so a leak kills that process, not the machine) is
+restarted with backoff (0.5 s doubling to 30 s); after more than 5 failures in a minute it is
+**parked**: its devices show the reason, the Devices page shows a banner with a **Restart** button,
+the Overview lists it under Needs attention, and `POST /api/devices/hosts/<hostId>/resume` restarts
+it (as does saving a device of that protocol). The main process keeps serving throughout (tested
+with a driver that crashes, one that blocks its event loop, and one that leaks until V8 aborts it).
+
+### Event-loop lag
+
+Everything shares one event loop. `/metrics` has `manifold_event_loop_lag_seconds{stat="max"|"mean"}`
+(the worst and the average lag over the last 5 s) and `manifold_event_loop_slow_windows_total`, and
+the log gets a warning, at most once a minute, when the lag passes `MANIFOLD_EVENT_LOOP_WARN_MS`
+(default 1000 ms).
+
+### Upgrade
+
+Back up the data directory first (below). Then:
+
+- **Linux service:** unpack the new archive, `sudo ./service/linux/install.sh --upgrade`.
+- **Windows:** run `install.ps1` from the new folder. **macOS:** run `install.sh` from the new folder.
+- **Docker:** change the image tag in `compose.yml`, `docker compose up -d`.
+- **By hand:** stop Manifold, unpack the new version next to the old one, copy `manifold.env` (and
+  `data/` if you kept the default data directory inside the folder) into it, start it.
+
+Settings and data stay where they are; a newer version reads the older files. Read the release
+notes for behaviour changes.
+
+### Backup and restore
+
+Back up the whole data directory. The files that matter: `profiles.json` (the configuration; with
+its `.bak` files), `pki/` (the OPC UA certificate and its private key: without it, OPC UA servers that
+trusted Manifold must trust a new certificate), `outbox/` (points not yet delivered to historians),
+`recordings/`, `alerts.jsonl*`, `audit.jsonl*`, `binding-retained.json`. Also back up the settings
+file (`/etc/manifold/manifold.env` and so on): it holds the token.
+
+- **Consistent copy:** stop Manifold (`systemctl stop manifold`, `docker compose stop`, ...), copy the
+  folder, start it again. Copying while it runs gives a usable `profiles.json` (it is only ever
+  replaced whole) but the outbox and journals may be mid-write.
+- **Configuration only, while running:** `GET /api/system/config/export` (see
+  [Configuration as code](#configuration-as-code)); secrets are not included.
+- **Docker volume:** `docker compose stop && docker run --rm -v manifold-data:/data -v "$PWD":/backup
+  busybox tar czf /backup/manifold-data.tgz -C /data . && docker compose start`.
+- **Restore:** stop Manifold, put the files back in the data directory, make them owned by the
+  service user (`sudo chown -R manifold:manifold /var/lib/manifold` on Linux), remove a leftover
+  `manifold.lock` if you copied one, start it.
 
 ## Docker image
 
 Every `v*` tag publishes `ghcr.io/zbest1000/manifold` — server plus built UI
 in one container. The image sets no token and no `MANIFOLD_HOST`, so without
 `MANIFOLD_AUTH_TOKEN` it binds `127.0.0.1` inside the container and a published
-port reaches nothing:
+port reaches nothing (`service/docker/compose.yml` sets both, see [Docker](#docker)):
 
 ```bash
 docker run -p 5000:5000 \
@@ -432,6 +752,8 @@ docker run -p 5000:5000 \
 ```
 
 The image sets `MANIFOLD_DATA_DIR=/data` — mount a volume there or your
-profiles, history, spill files, and PKI vanish with the container. `/health`
-answers without a token, so it works as a liveness probe even when auth is
-on.
+profiles, history, spill files, and PKI vanish with the container. The image's
+`HEALTHCHECK` calls `/ready`, which answers without a token; `/health` is the
+liveness probe. `tini` is PID 1, so signals reach Node and orphans are reaped.
+`docker stop` waits 10 s by default; give it `-t 20` (or `stop_grace_period` in
+compose) so a slow shutdown is not cut short.

@@ -210,6 +210,34 @@ jobs:
           path: client/playwright-report
           retention-days: 7
 
+  # The release archives (manifold-<version>.tar.gz / .zip) built exactly as release.yml builds them,
+  # unpacked outside the checkout and started with only Node.js, so a broken bundle fails here, before
+  # a tag. Nothing is uploaded. Also checks the service files with the tools a Linux runner has.
+  release-bundle:
+    name: Release bundle (build + run, no upload)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22.x
+      - name: Build the archives
+        run: node scripts/package-release.mjs --out "$RUNNER_TEMP/release"
+      - name: Unpack, start and stop the archive
+        run: node scripts/verify-release-bundle.mjs "$RUNNER_TEMP/release"
+      - name: Check the service files
+        run: |
+          systemd-analyze verify service/linux/manifold.service 2>&1 | tee "$RUNNER_TEMP/verify.txt" || true
+          # The app is not installed on the runner, so ExecStart cannot exist; that is the only message
+          # about our unit that is allowed. Messages about the runner's own unit files are not ours.
+          if grep -e 'manifold\.service' "$RUNNER_TEMP/verify.txt" | grep -v -e 'is not executable: No such file or directory' | grep -q .; then exit 1; fi
+          shellcheck bin/manifold service/linux/install.sh service/macos/install.sh
+          # The installer is run the way a user runs it: from the unpacked release archive.
+          mkdir "$RUNNER_TEMP/unpacked" && tar -xzf "$RUNNER_TEMP"/release/manifold-*.tar.gz -C "$RUNNER_TEMP/unpacked"
+          (cd "$RUNNER_TEMP"/unpacked/manifold-* && bash service/linux/install.sh --dry-run > /dev/null)
+          python3 -c "import plistlib,sys; plistlib.load(open('service/macos/com.manifold.server.plist','rb'))"
+
   # The same build the Pages workflow deploys, without deploying: a docs change that would break the site
   # (missing README marker, broken link or anchor, missing image, Mermaid that does not parse, oversized
   # page) fails here, before merge.

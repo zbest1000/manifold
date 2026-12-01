@@ -737,6 +737,13 @@ class DeviceManager extends EventEmitter {
     return this.supervisor.getStatus().hosts || {};
   }
 
+  /** Restart a parked driver host (crash loop). False when it is not parked. */
+  resumeHost(hostId) {
+    const ok = this.supervisor.unpark(hostId);
+    if (ok) this.io?.emit('devices-changed');
+    return ok;
+  }
+
   async save(input, id, { expectRev } = {}) {
     if (id) this.profiles.assertRev?.('devices', id, expectRev); // a stale edit is refused before anything else
     const device = id ? this._normalizeEdit(input, id) : this.normalize(input, id);

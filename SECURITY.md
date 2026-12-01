@@ -176,9 +176,25 @@ instance beyond your own machine:
   script running in the page origin could read it; the server sends `helmet` security
   headers and locks CORS to `CLIENT_URL`.
 - **Protect the data directory.** `profiles.json` stores broker passwords and
-  admin API keys (owner-readable `0600`), and so do its rotating backups
-  (`profiles.json.bak.*`); restrict the host and the directory. The audit log
-  rotates by size and never records bearer tokens, only token names.
+  admin API keys (owner-readable `0600`), and so do its backups (`profiles.json.bak`,
+  `profiles.json.bak.*`) and a damaged copy kept aside (`profiles.json.corrupt-*`);
+  restrict the host and the directory. The audit log rotates by size and never records
+  bearer tokens, only token names.
+- **Run it as a service account, not as root.** The installers in `service/` do: on Linux the
+  system user `manifold` with no login shell, the app in `/opt/manifold` owned by root (read-only
+  to the service), data in `/var/lib/manifold` (0700), the token in `/etc/manifold/manifold.env`
+  (0600, root; systemd reads it); the unit has no capabilities at all (`CapabilityBoundingSet=`, so it
+  cannot bind a port below 1024: keep 5000 behind a proxy), `NoNewPrivileges`,
+  `ProtectSystem=strict` with only the data directory writable, `ProtectHome`, `PrivateTmp`,
+  `PrivateDevices`, and only IPv4, IPv6, Unix and netlink sockets. On Windows the task runs as
+  `LOCAL SERVICE` and the settings file is readable by Administrators, SYSTEM and that account only;
+  on macOS a hidden `_manifold` user. The Docker image runs as `node` with a read-only app folder;
+  `service/docker/compose.yml` adds a read-only root file system, `cap_drop: ALL`,
+  `no-new-privileges`, publishes the port on localhost only and refuses to start without a token.
+- **Settings files hold the token.** `/etc/manifold/manifold.env`, `manifold.env` next to the app,
+  `C:\ProgramData\Manifold\manifold.env` and Docker's `.env` contain `MANIFOLD_AUTH_TOKEN`; keep
+  them readable by the service and administrators only. The installers print a generated token
+  once and never again.
 - **Config exports are secret-stripped by field name** (device tag `key`
   identifiers are kept, a secret inside a tag or a TLS `key` is not); review an
   export before committing it.
@@ -191,7 +207,10 @@ instance beyond your own machine:
 - **Watch for degraded storage.** When the configuration store or the alert history
   cannot be written (disk full, permissions), `GET /api/system/status` answers
   `degraded`, Overview lists it under **Needs attention** and the Health page shows a
-  banner: changes are then not being saved and are lost on restart.
+  banner: changes are then not being saved and are lost on restart. The request that made
+  such a change is answered 503 (`not-persisted`), not 2xx.
+- **`/health` and `/ready` answer without a token** (liveness and readiness for service
+  managers); they reveal the version and the connection counts, nothing about the configuration.
 
 ## Supported versions
 

@@ -15,6 +15,7 @@ const { isDeepStrictEqual } = require('util');
 const DEFAULT_HOST_PATH = path.join(__dirname, '..', 'drivers', 'host.js');
 const START_GRACE_MS = 5000;
 const SHUTDOWN_KILL_MS = 3000;
+const DEFAULT_MAX_HEAP_MB = 512;
 
 class DriverSupervisor extends EventEmitter {
   constructor(opts) {
@@ -28,6 +29,11 @@ class DriverSupervisor extends EventEmitter {
     this._heartbeatMs = o.heartbeatMs || 5000;
     this._requestTimeoutMs = o.requestTimeoutMs || 10000;
     this._killAfterMs = o.shutdownKillMs || SHUTDOWN_KILL_MS;
+    // Heap cap per driver host (MiB): a driver that leaks dies of "heap out of memory" in its own
+    // process (and is restarted with backoff) long before it can starve the main process or the
+    // machine. MANIFOLD_DRIVER_MAX_HEAP_MB, default 512; 0 = Node's own default.
+    const heap = o.maxHeapMb ?? Number(process.env.MANIFOLD_DRIVER_MAX_HEAP_MB ?? DEFAULT_MAX_HEAP_MB);
+    this._execArgv = Number.isFinite(heap) && heap > 0 ? [`--max-old-space-size=${Math.floor(heap)}`] : [];
     // async (device) => device': re-resolve and re-validate a device's target before its host restarts.
     // A rejection takes that device offline with the rejection message as the reason.
     this._revalidate = typeof o.revalidate === 'function' ? o.revalidate : null;
@@ -184,7 +190,7 @@ class DriverSupervisor extends EventEmitter {
     this._setHostState(host, 'starting');
     let child;
     try {
-      child = this._fork(this.hostPath, [], { stdio: ['ignore', 'inherit', 'inherit', 'ipc'] });
+      child = this._fork(this.hostPath, [], { stdio: ['ignore', 'inherit', 'inherit', 'ipc'], execArgv: this._execArgv });
     } catch (e) {
       host.child = null;
       this._onHostDown(host, null, null, `fork failed: ${e && e.message}`);

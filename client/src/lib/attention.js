@@ -107,6 +107,26 @@ export function engineAttention({ routes = {}, historians = {}, routePending = {
  * One item per failing store, saying what failed and that changes are not being saved. Shown in
  * Overview's "Needs attention" and on the Health page.
  */
+/**
+ * Driver hosts the supervisor parked after repeated crashes (GET /api/devices `hosts`). A parked host
+ * stays down until it is restarted from the Devices page, so it belongs on the Overview too.
+ */
+export function driverHostAttention(hosts) {
+  const items = [];
+  for (const [id, h] of Object.entries(hosts || {})) {
+    if (h?.state !== 'parked') continue;
+    const n = Array.isArray(h.deviceIds) ? h.deviceIds.length : 0;
+    items.push({
+      key: `host-parked-${id}`,
+      tone: 'bad',
+      what: `Driver host ${id}`,
+      detail: `Parked after ${plural(Number(h.restarts) || 0, 'restart')}${h.lastExit?.reason ? ` (${h.lastExit.reason})` : ''}: ${plural(n, 'device')} not polling. Restart it on the Devices page.`,
+      to: '/devices'
+    });
+  }
+  return items;
+}
+
 export function storageAttention(status) {
   const s = status?.storage;
   if (!s) return [];
@@ -117,6 +137,16 @@ export function storageAttention(status) {
       tone: 'bad',
       what: 'Configuration storage',
       detail: `Changes are not being saved: the configuration could not be written to the data directory${s.profiles.error ? ` (${s.profiles.error})` : ''}. Everything changed since then is lost on restart. Free disk space or fix the directory's permissions.`,
+      to: '/system'
+    });
+  }
+  if (s.profiles && s.profiles.recovered) {
+    const r = s.profiles.recovered;
+    items.push({
+      key: 'storage-profiles-recovered',
+      tone: 'warn',
+      what: 'Configuration restored from a backup',
+      detail: `At start-up ${r.reason || 'the configuration file was unusable'}, so the configuration was restored from ${r.from}${r.corruptCopy ? ` (the damaged file is kept as ${r.corruptCopy})` : ''}. Changes made after that backup are lost: check your brokers, devices, mappings and routes.`,
       to: '/system'
     });
   }

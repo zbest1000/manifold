@@ -1,0 +1,97 @@
+# Manifold as a systemd service (Linux).
+#
+# Installed by service/linux/install.sh, which also creates the user, the directories and the
+# settings file. To do it by hand: copy the app to /opt/manifold, create the system user
+# "manifold", put your settings in /etc/manifold/manifold.env (mode 0600, see manifold.env.example),
+# copy this file to /etc/systemd/system/manifold.service, then:
+#     sudo systemctl daemon-reload && sudo systemctl enable --now manifold
+#
+# Everyday commands:
+#     systemctl status manifold          is it running?
+#     journalctl -u manifold -f          follow the log (the log goes to the journal)
+#     sudo systemctl restart manifold    after changing /etc/manifold/manifold.env
+#
+# Files: app /opt/manifold (read-only for the service), settings /etc/manifold/manifold.env,
+# data /var/lib/manifold (configuration, outbox, recordings, alert history, OPC UA certificates).
+#
+# Node.js: /usr/bin/env finds `node` on the service PATH; install.sh pins the exact program it
+# checked with a drop-in (/etc/systemd/system/manifold.service.d/10-node.conf, MANIFOLD_NODE).
+
+[Unit]
+Description=Manifold industrial data server
+Documentation=https://github.com/zbest1000/manifold/blob/main/docs/wiki/Operations.md
+After=network-online.target
+Wants=network-online.target
+# Never give up restarting: no start-rate limit (RestartSec below keeps it from spinning).
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=manifold
+Group=manifold
+WorkingDirectory=/opt/manifold/server
+EnvironmentFile=/etc/manifold/manifold.env
+Environment=NODE_ENV=production
+Environment=MANIFOLD_DATA_DIR=/var/lib/manifold
+ExecStart=/opt/manifold/bin/manifold
+
+# Restart on any exit, crash or clean, with growing pauses: 2 s, then up to 60 s between attempts
+# while it keeps failing (RestartSteps/RestartMaxDelaySec need systemd 254 or newer; older
+# versions print "Unknown key" for them and use a fixed RestartSec).
+Restart=always
+RestartSec=2
+RestartSteps=6
+RestartMaxDelaySec=60
+
+# Stopping: SIGTERM to Manifold only; it stops its own driver processes and flushes its files
+# within MANIFOLD_SHUTDOWN_TIMEOUT_MS (10 s by default). Whatever is still running after
+# TimeoutStopSec (driver processes included) is killed with SIGKILL.
+KillMode=mixed
+KillSignal=SIGTERM
+TimeoutStopSec=20
+TimeoutStartSec=60
+
+# Log to the journal (stdout and stderr).
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=manifold
+
+# Data directory: created by systemd, owned by the service user, private.
+StateDirectory=manifold
+StateDirectoryMode=0700
+UMask=0077
+LimitNOFILE=65536
+
+# ---- Hardening, compatible with what Manifold does ----------------------------------------
+# Manifold opens outbound TCP/UDP connections (MQTT, OPC UA, Modbus 502, S7 102, EtherNet/IP,
+# historians) and listens on one TCP port (PORT, 5000 by default). Outbound connections to low
+# ports and the ephemeral UDP ports of BACnet/SNMP/CoAP discovery need no capability, so it runs
+# with none. It needs no device files, no kernel tuning and nothing in /home.
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ReadWritePaths=/var/lib/manifold
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+# AF_NETLINK: listing the network interfaces (Discovery) uses it.
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+# Not set on purpose: MemoryDenyWriteExecute=yes breaks Node.js (its JIT compiler needs it).
+# A memory ceiling for the whole service, driver processes included (each driver process also
+# has its own heap cap, MANIFOLD_DRIVER_MAX_HEAP_MB). Size it for your plant before enabling:
+#MemoryMax=2G
+
+[Install]
+WantedBy=multi-user.target

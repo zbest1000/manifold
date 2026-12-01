@@ -1,0 +1,59 @@
+# Manifold in production with Docker Compose: one container, restarted automatically, data in a
+# named volume. (The demo stack with a broker and simulators is docker-compose.yml at the top of
+# the repository; this file is only Manifold.)
+#
+# First time, in this folder:
+#     cp .env.example .env
+#     # put a token in .env (MANIFOLD_AUTH_TOKEN=...), for example the output of:
+#     #   openssl rand -hex 32
+#     docker compose up -d
+#     docker compose ps            # STATUS shows "healthy" once Manifold is ready
+# Then open http://localhost:5000 and enter the token.
+#
+# Everyday: docker compose logs -f | docker compose restart | docker compose down (data is kept)
+# Upgrade: change the image tag below to the new version, then docker compose up -d.
+# Backup: docker compose stop, copy the volume (docs/wiki/Operations.md, Backup), docker compose start.
+
+services:
+  manifold:
+    # Pinned to a release: upgrades are a deliberate edit of this line.
+    image: ghcr.io/zbest1000/manifold:1.1.0
+    container_name: manifold
+    restart: unless-stopped
+    # Docker's init as PID 1 (signals, zombie reaping). The image also has tini; both together are fine.
+    init: true
+    env_file: .env
+    environment:
+      MANIFOLD_DATA_DIR: /data
+      # Listen on every interface INSIDE the container; the port mapping below decides who can reach it.
+      MANIFOLD_HOST: 0.0.0.0
+      # Refuse to start without a token: an unauthenticated control plane must not be published.
+      MANIFOLD_AUTH_TOKEN: ${MANIFOLD_AUTH_TOKEN:?set MANIFOLD_AUTH_TOKEN in .env (see .env.example)}
+    ports:
+      # This machine only. To reach Manifold from other computers on the network, change it to
+      # "5000:5000" (all interfaces) or "<this machine's LAN address>:5000:5000" (one interface).
+      - "127.0.0.1:5000:5000"
+    volumes:
+      - manifold-data:/data
+    # The app writes only to /data: the rest of the file system is read-only, /tmp is in memory.
+    read_only: true
+    tmpfs:
+      - /tmp
+    # Graceful shutdown needs up to MANIFOLD_SHUTDOWN_TIMEOUT_MS (10 s by default) plus a margin.
+    stop_grace_period: 20s
+    healthcheck:
+      # /ready: 200 once the configuration is loaded and the listener is up (no token needed).
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5000/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    # A memory ceiling for the container (driver processes included). Size it for your plant:
+    # mem_limit: 2g
+
+volumes:
+  manifold-data:

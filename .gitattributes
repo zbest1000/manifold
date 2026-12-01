@@ -1,0 +1,6 @@
+# Windows scripts keep CRLF line endings (cmd.exe misreads labels in LF-only batch files).
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+# Shell scripts must keep LF to run on Linux and macOS.
+*.sh text eol=lf
+bin/manifold text eol=lf

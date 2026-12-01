@@ -7,7 +7,35 @@ const rateLimit = require('express-rate-limit');
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
-require('dotenv').config();
+require('dotenv').config({ quiet: true }); // .env in the working directory, if any (without the banner dotenv prints by default)
+
+// ---- Start-up checks (before any store touches the data directory) ---------------------------
+// See services/lifecycle.js for the exit codes and the crash policy, and docs/wiki/Operations.md.
+const lifecycle = require('./services/lifecycle');
+const { EXIT } = lifecycle;
+const VERSION = require('./package.json').version;
+const DATA_DIR = path.resolve(process.env.MANIFOLD_DATA_DIR || path.join(__dirname, 'data'));
+// Every store resolves the directory from the environment itself: pin it to the absolute path.
+process.env.MANIFOLD_DATA_DIR = DATA_DIR;
+lifecycle.prepareDataDir(DATA_DIR);
+// One Manifold per data directory: a second instance would corrupt profiles.json, the outbox and the journals.
+const { DataDirLock } = require('./services/dataDirLock');
+const dataLock = new DataDirLock(DATA_DIR, { version: VERSION });
+try {
+  dataLock.acquire();
+} catch (error) {
+  lifecycle.die(error.code === 'locked' ? EXIT.LOCKED : EXIT.DATA_DIR, error.message);
+}
+process.on('exit', () => dataLock.release());
+if (dataLock.tookOver) console.warn(`[startup] took over a stale lock on ${DATA_DIR} (${dataLock.tookOver})`);
+// Temp files from writes a crash interrupted (the lock guarantees no live writer owns them).
+{
+  const { removeStaleTemps } = require('./services/durableFile');
+  const removed = [DATA_DIR, path.join(DATA_DIR, 'outbox')].flatMap((d) => removeStaleTemps(d));
+  if (removed.length) console.warn(`[startup] removed ${removed.length} temp file(s) left by an interrupted write: ${removed.join(', ')}`);
+}
+// Express 4 drops the promise an async route returns; catch rejections so one request cannot end the process.
+require('./services/asyncRoutes').install();
 
 const MqttManager = require('./services/mqttManager');
 const OpcuaManager = require('./services/opcuaManager');
@@ -262,6 +290,42 @@ app.use('/api', apiLimiter, (req, res, next) => {
   next();
 });
 
+// Acknowledged means on disk. The profile store coalesces writes (one write per tick); without
+// this a 2xx could reach the client before the change was written, and a crash right after would
+// lose a change the user saw succeed. So before any response to a mutating request leaves, pending
+// configuration is written (fsynced). If that write fails (disk full, directory unwritable), a 2xx
+// becomes a 503 saying so: the change is live in memory but not saved, and /api/system/status
+// shows the error until a later write succeeds.
+app.use('/api', (req, res, next) => {
+  if (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS') return next();
+  let checked = false;
+  const persist = () => {
+    if (checked || !profiles?.dirty) return true;
+    checked = true;
+    profiles.flush();
+    return !profiles.dirty;
+  };
+  const send = res.send;
+  res.send = function sendAfterPersist(body) {
+    if (!checked && res.statusCode < 300 && !persist()) {
+      res.status(503);
+      res.set('Content-Type', 'application/json; charset=utf-8');
+      return send.call(this, JSON.stringify({
+        error: `The change is active but could not be saved to disk (${profiles.persistError?.message || 'write failed'}); it will be lost on restart. See GET /api/system/status.`,
+        code: 'not-persisted'
+      }));
+    }
+    return send.call(this, body);
+  };
+  // Responses sent without res.send (res.end, streams): write before the headers go out.
+  const writeHead = res.writeHead;
+  res.writeHead = function writeHeadAfterPersist(...args) {
+    persist();
+    return writeHead.apply(this, args);
+  };
+  next();
+});
+
 // Serve the built SPA whenever it exists on disk — not gated on NODE_ENV, which
 // nothing outside Docker sets, so `npm run build && npm start` used to yield a
 // blank "Cannot GET /". A built client/dist is the signal, not an env var.
@@ -276,7 +340,14 @@ const opcuaManager = new OpcuaManager(io);
 const i3x = new I3xClient();
 const discovery = new DiscoveryService(io, { i3x });
 const cesmii = new CesmiiClient();
-const profiles = new ProfileStore();
+let profiles;
+try {
+  profiles = new ProfileStore(DATA_DIR);
+} catch (error) {
+  // A damaged profiles.json with no valid backup: never start a plant with an empty configuration.
+  if (error.name === 'ProfileStoreCorruptError') lifecycle.die(EXIT.CONFIG_CORRUPT, error.message);
+  throw error;
+}
 const history = new HistoryStore(mqttManager);
 // Alert history is durable: data/alerts.jsonl (two size-capped segments), reloaded on start.
 const alertJournal = new AlertHistory({ dir: process.env.MANIFOLD_DATA_DIR || path.join(__dirname, 'data') });
@@ -301,14 +372,19 @@ mqttManager.codecs = codecs;
 // IoT devices over MQTT (Zigbee2MQTT, Z-Wave JS UI, Home Assistant discovery, Tasmota, Shelly,
 // LoRaWAN network servers): read-only device registry per broker, a tag source for mappings.
 const iot = new IotManager({ mqttManager, profiles });
+// Event-loop lag: a gauge on /metrics and a warning in the log when one request blocks everything.
+const eventLoop = new (require('./services/eventLoopMonitor').EventLoopMonitor)().start();
 attachIotSource(profiles, { device: (b, d) => iot.rawDevice(b, d), readFilters: (b) => iot.readFilters(b) });
 bindings.registerSource('iot', iot);
 
 app.locals.services = {
   mqttManager, opcuaManager, discovery, cesmii, i3x, profiles, history, alerts,
   pipelines, recorder, replayer, contracts, models,
-  outbox, audit, sparkplugPublisher, bindings, devices, codecs, iot
+  outbox, audit, sparkplugPublisher, bindings, devices, codecs, iot, eventLoop
 };
+// Process facts for GET /api/system/status (data directory, lock, start time, readiness).
+app.locals.runtime = { version: VERSION, dataDir: DATA_DIR, lock: dataLock, startedAt: new Date().toISOString(), ready: false };
+
 
 // (The audit middleware is mounted ahead of auth, above.)
 
@@ -430,6 +506,18 @@ app.get('/api/audit', (req, res) => {
   res.json({ events: audit.recent(Math.min(Number(req.query.limit) || 200, 500)) });
 });
 
+// GET /ready — readiness, for service managers, load balancers and container orchestrators (the
+// Docker HEALTHCHECK uses it). 200 only once every store is loaded and the HTTP listener is up,
+// and 503 again as soon as a shutdown starts. No token needed (like /health), and it says nothing
+// about the configuration. /health is liveness: it answers whenever the process can.
+app.get('/ready', (req, res) => {
+  const runtime = req.app.locals.runtime;
+  if (!runtime.ready) {
+    return res.status(503).json({ status: runtime.stopping ? 'stopping' : 'starting' });
+  }
+  res.json({ status: 'ready', version: VERSION });
+});
+
 app.get('/health', (req, res) => {
   res.json({
     status: 'healthy',
@@ -478,6 +566,25 @@ const MUTATING_EVENTS = new Set([
 ]);
 
 io.on('connection', (socket) => {
+  // Every handler below runs on a client's packet: a malformed one (null instead of an object, a
+  // wrong type) or a rejected promise must stay with that socket, never reach the process level.
+  const on = (event, handler) =>
+    socket.on(event, (...args) => {
+      const report = (error) => {
+        app.locals.runtime.socketErrors = (app.locals.runtime.socketErrors || 0) + 1;
+        try {
+          socket.emit('error-message', { error: `"${event}" failed: ${error && error.message ? error.message : String(error)}` });
+        } catch {
+          /* socket gone */
+        }
+      };
+      try {
+        const ret = handler(...args);
+        if (ret && typeof ret.then === 'function') ret.then(undefined, report);
+      } catch (error) {
+        report(error);
+      }
+    });
   socket.use((packet, next) => {
     if (!MUTATING_EVENTS.has(packet[0])) return next();
     if (socket.data.role === 'viewer') {
@@ -510,7 +617,7 @@ io.on('connection', (socket) => {
     discovery: { scanning: discovery.isScanning(), results: discovery.getLastResults() }
   });
 
-  socket.on('connect-mqtt', (config, ack) => {
+  on('connect-mqtt', (config, ack) => {
     try {
       const result = mqttManager.connectToBroker(config || {});
       if (typeof ack === 'function') ack({ ok: true, ...result });
@@ -520,7 +627,7 @@ io.on('connection', (socket) => {
     }
   });
 
-  socket.on('disconnect-mqtt', (brokerId) => {
+  on('disconnect-mqtt', (brokerId) => {
     try {
       mqttManager.disconnectFromBroker(brokerId);
     } catch {
@@ -528,7 +635,7 @@ io.on('connection', (socket) => {
     }
   });
 
-  socket.on('subscribe-topic', ({ brokerId, topic, qos } = {}) => {
+  on('subscribe-topic', ({ brokerId, topic, qos } = {}) => {
     try {
       mqttManager.subscribe(brokerId, topic, qos || 0);
     } catch (error) {
@@ -536,7 +643,7 @@ io.on('connection', (socket) => {
     }
   });
 
-  socket.on('unsubscribe-topic', ({ brokerId, topic } = {}) => {
+  on('unsubscribe-topic', ({ brokerId, topic } = {}) => {
     try {
       mqttManager.unsubscribe(brokerId, topic);
     } catch (error) {
@@ -544,33 +651,39 @@ io.on('connection', (socket) => {
     }
   });
 
-  socket.on('publish-message', ({ brokerId, topic, payload, options } = {}) => {
+  on('publish-message', ({ brokerId, topic, payload, options } = {}) => {
     mqttManager.publish(brokerId, topic, payload, options).catch((error) => {
       socket.emit('publish-error', { brokerId, topic, error: error.message });
     });
   });
 
-  socket.on('start-discovery', (options) => {
+  on('start-discovery', (options) => {
     discovery.startScan(options || {}).catch((error) => {
       socket.emit('discovery-error', { error: error.message });
     });
   });
 
-  socket.on('stop-discovery', () => discovery.stopScan());
+  on('stop-discovery', () => discovery.stopScan());
 
-  socket.on('opcua-monitor', ({ connectionId, nodeId, samplingInterval } = {}) => {
+  on('opcua-monitor', ({ connectionId, nodeId, samplingInterval } = {}) => {
     opcuaManager.monitor(connectionId, nodeId, samplingInterval).catch((error) => {
       socket.emit('opcua-error', { connectionId, nodeId, error: error.message });
     });
   });
 
-  socket.on('opcua-unmonitor', ({ connectionId, nodeId } = {}) => {
+  on('opcua-unmonitor', ({ connectionId, nodeId } = {}) => {
     opcuaManager.unmonitor(connectionId, nodeId).catch(() => {});
   });
 });
 
-app.use((err, req, res, _next) => { // Express recognises error handlers by their 4-argument arity
-  console.error(err.stack);
+// The last word on any error a route passed to next() or threw (including async rejections, see
+// services/asyncRoutes.js): the request gets a 500, the process keeps serving.
+app.use((err, req, res, next) => { // Express recognises error handlers by their 4-argument arity
+  console.error(`[http] ${req.method} ${String(req.originalUrl || req.url).split('?')[0]} failed: ${err && err.stack ? err.stack : err}`);
+  if (res.headersSent) return next(err); // Express closes the half-sent response
+  if (err && (err.type === 'entity.parse.failed' || err.type === 'entity.too.large')) {
+    return res.status(err.status || 400).json({ error: err.type === 'entity.too.large' ? 'Request body too large' : 'Malformed JSON body' });
+  }
   res.status(500).json({ error: 'Internal server error' });
 });
 
@@ -581,13 +694,85 @@ if (serveClient) {
 }
 
 const PORT = process.env.PORT || 5000;
+
+// ---- Shutdown and crash policy (services/lifecycle.js) -------------------------------------------
+// Graceful: stop accepting (readiness 503, listener closed, idle keep-alives closed, sockets
+// disconnected), then stop the engines and flush every durable store, then exit 0 — all within
+// MANIFOLD_SHUTDOWN_TIMEOUT_MS (default 10 s), or exit 2. A second signal exits 2 at once.
+// Fatal (uncaughtException / unhandledRejection): stop accepting, write the configuration, spill
+// queued historian points and the alert journal (bounded by MANIFOLD_CRASH_FLUSH_MS), exit 1.
+const stopAccepting = () => {
+  app.locals.runtime.ready = false;
+  app.locals.runtime.stopping = true;
+  try {
+    server.close(); // no new connections; requests in flight finish
+    server.closeIdleConnections?.();
+  } catch {
+    /* not listening (yet) */
+  }
+  try {
+    io.disconnectSockets(true);
+  } catch {
+    /* ignore */
+  }
+};
+const emergencyFlush = () => {
+  profiles.flush(); // synchronous, fsynced
+  bindings.ledger?.save();
+};
+const settle = (promise) => Promise.resolve(promise).catch((error) => console.error(`[shutdown] ${error && error.message}`));
+lifecycle.install({
+  onStopAccepting: stopAccepting,
+  emergencyFlush,
+  crashFlush: async () => {
+    await Promise.all([settle(outbox.spillPending()), settle(alerts.flush()), settle(recorder.close())]);
+    history.snapshot({ sync: true });
+    audit.close();
+  },
+  steps: [
+    { name: 'history snapshot', run: () => { history.snapshot({ sync: true }); history.stop(); } },
+    { name: 'alert journal', run: async () => { alerts.stop(); await alerts.flush(); } },
+    { name: 'pipelines and recorder', run: async () => { pipelines.stop(); await recorder.close(); } },
+    {
+      name: 'historian outbox',
+      // A short last chance to deliver, then everything still in memory goes to the spill files
+      // (no network), so a historian that hangs cannot hold the shutdown hostage.
+      run: async () => {
+        await lifecycle.bounded(() => outbox.flush(), Math.min(3000, Math.floor(lifecycle.shutdownTimeoutMs() / 3)));
+        await outbox.spillPending();
+      }
+    },
+    { name: 'engines', run: () => { replayer.stop(); contracts.stop(); models.stop(); bindings.stop(); iot.stop(); eventLoop.stop(); } },
+    { name: 'device drivers', run: () => devices.stop() }, // driver host processes: shutdown message, SIGKILL after 3 s
+    { name: 'sparkplug', run: () => lifecycle.bounded(() => sparkplugPublisher.stop(), 2000) }, // clean NDEATHs, not broker-side wills
+    { name: 'historian pools', run: () => lifecycle.bounded(() => require('./services/historians').closePools(), 2000) },
+    { name: 'audit log', run: () => audit.close() },
+    { name: 'mqtt', run: () => mqttManager.shutdown() },
+    { name: 'opc ua', run: () => lifecycle.bounded(() => opcuaManager.shutdown(), 3000) },
+    { name: 'configuration', run: () => emergencyFlush() },
+    { name: 'connections', run: () => server.closeAllConnections?.() }
+  ]
+});
+
+// Listen errors (port taken, permission denied, wrong address): one line saying what to do, a distinct exit code.
+server.on('error', (error) => {
+  if (server.listening) {
+    console.error(`[http] server error: ${error && error.message}`);
+    return;
+  }
+  const { code, message } = lifecycle.describeListenError(error, { host: HOST, port: PORT });
+  lifecycle.die(code, message);
+});
+
 // Fail closed: with no auth token configured the control plane binds loopback
 // only, so an accidentally-open instance is reachable solely from its own host.
 // Exposing an unauthenticated instance beyond localhost is now a deliberate act:
 // set MANIFOLD_HOST=0.0.0.0 explicitly (and you'll be warned). With auth on, the
 // default is all interfaces as before. (HOST is computed with the auth settings above.)
 server.listen(PORT, HOST, () => {
-  console.log(`Manifold server listening on ${HOST}:${PORT}`);
+  app.locals.runtime.ready = true;
+  const shown = server.address() && typeof server.address() === 'object' ? server.address().port : PORT;
+  console.log(`Manifold ${VERSION} listening on ${HOST}:${shown} (data directory ${DATA_DIR}, pid ${process.pid})`);
   if (require('./services/egressGuard').ALLOW_PRIVATE) {
     console.warn(
       '⚠️  MANIFOLD_ALLOW_PRIVATE_TARGETS is set — the network scanner and outbound ' +
@@ -604,12 +789,23 @@ server.listen(PORT, HOST, () => {
     );
   }
   if (!AUTH_ENABLED) {
-    if (HOST === '127.0.0.1' || HOST === 'localhost') {
+    if (LOOPBACK_BIND) {
+      // First run: the UI works on this machine only. Say exactly how to open it to the network.
       console.warn(
-        '⚠️  MANIFOLD_AUTH_TOKEN is not set — bound to localhost only. ' +
-          'Set MANIFOLD_AUTH_TOKEN to require a token, or MANIFOLD_HOST=0.0.0.0 to expose ' +
-          'this UNAUTHENTICATED instance to the network (anyone who can reach it can publish ' +
-          'to brokers and start scans).'
+        [
+          '',
+          '================================================================================',
+          ` NO ACCESS TOKEN IS SET: Manifold answers on THIS MACHINE ONLY (http://localhost:${shown}).`,
+          ' Other computers cannot reach it until you set a token. To allow network access:',
+          '   1. Generate a token:  node -e "console.log(require(\'crypto\').randomBytes(32).toString(\'hex\'))"',
+          '   2. Put it in the environment as MANIFOLD_AUTH_TOKEN=<token>',
+          '      (service installs: /etc/manifold/manifold.env on Linux, manifold.env next to the app',
+          '       elsewhere; Docker: MANIFOLD_AUTH_TOKEN in the .env file next to compose.yml)',
+          '   3. Restart Manifold. It then listens on all interfaces and asks for the token.',
+          ' bin/manifold --print-token-help prints these steps again.',
+          '================================================================================',
+          ''
+        ].join('\n')
       );
     } else {
       console.warn(
@@ -620,32 +816,5 @@ server.listen(PORT, HOST, () => {
     }
   }
 });
-
-const shutdown = async () => {
-  history.snapshot({ sync: true }); // final flush before rings are torn down
-  history.stop();
-  alerts.stop();
-  await alerts.flush().catch(() => {}); // queued history lines reach data/alerts.jsonl
-  pipelines.stop();
-  recorder.stop();
-  await outbox.flush().catch(() => {}); // last chance to deliver; failures spill to disk
-  outbox.stop();
-  replayer.stop();
-  contracts.stop();
-  models.stop();
-  bindings.stop();
-  iot.stop();
-  await devices.stop().catch(() => {}); // stops driver host processes
-  await sparkplugPublisher.stop().catch(() => {}); // clean NDEATHs, not broker-side wills
-  await require('./services/historians').closePools().catch(() => {});
-  audit.close();
-  mqttManager.shutdown();
-  await opcuaManager.shutdown();
-  profiles.flush?.(); // coalesced profile writes must reach disk before exit
-  server.close(() => process.exit(0));
-  setTimeout(() => process.exit(0), 3000).unref();
-};
-process.on('SIGINT', shutdown);
-process.on('SIGTERM', shutdown);
 
 module.exports = { app, server, io };

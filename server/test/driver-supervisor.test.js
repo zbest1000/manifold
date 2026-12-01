@@ -328,3 +328,66 @@ test('shutdown leaves no children and is idempotent', async () => {
   sup.setDevices([dev('a')]); // ignored after shutdown
   assert.deepEqual(sup.getStatus().hosts, {});
 });
+
+/** Worst event-loop stall of THIS (the "main") process while fn runs. */
+async function maxLagDuring(fn) {
+  let worst = 0;
+  let expected = Date.now() + 20;
+  const t = setInterval(() => {
+    const now = Date.now();
+    worst = Math.max(worst, now - expected);
+    expected = now + 20;
+  }, 20);
+  try {
+    await fn();
+  } finally {
+    clearInterval(t);
+  }
+  return worst;
+}
+
+test('a leaking driver dies of heap exhaustion in its own process (heap cap), is restarted with backoff, then parked; the main process stays responsive', async () => {
+  // The heartbeat is slower than in the other tests on purpose. A process at its heap limit spends its
+  // last few hundred milliseconds in garbage collection and writing the out-of-memory report; with the
+  // 100 ms test heartbeat the supervisor's hang detection can fire first on a slow machine, and this test
+  // is about the heap cap, not about hang detection (which has its own test).
+  const { sup, ev } = make({ maxHeapMb: 48, heartbeatMs: 2000, crashLoop: { max: 2, windowMs: 60000 }, backoff: { initialMs: 50, maxMs: 100 } });
+  try {
+    const lag = await maxLagDuring(async () => {
+      sup.setDevices([dev('leaky', { leakAfterMs: 20 })]);
+      await until(() => ev.hosts.some((h) => h.state === 'parked'), 60000, 'parked after repeated out-of-memory deaths');
+    });
+    const backoffs = ev.hosts.filter((h) => h.state === 'backoff');
+    assert.ok(backoffs.length >= 2, 'restarted with backoff before parking');
+    // V8 aborts on heap exhaustion: SIGABRT, or exit code 134 through a shell.
+    assert.ok(backoffs.every((h) => /SIGABRT|exit code 134|killed by SIGKILL/.test(h.reason)), backoffs.map((h) => h.reason).join(' | '));
+    const st = sup.getStatus().hosts.fake;
+    assert.equal(st.state, 'parked');
+    assert.match(sup.getStatus().devices.leaky.reason, /parked after/);
+    assert.ok(lag < 500, `main process stalled ${lag} ms`);
+  } finally {
+    await sup.shutdown();
+  }
+});
+
+test('a driver host exits by itself when its parent dies (IPC channel closed): no orphan after a SIGKILL of the main process', async () => {
+  const { spawn } = require('child_process');
+  // A stand-in main process: a supervisor with one device that prints its host's pid.
+  const script = `
+    const { DriverSupervisor } = require(${JSON.stringify(path.join(__dirname, '..', 'services', 'driverSupervisor.js'))});
+    const sup = new DriverSupervisor({ drivers: { fake: ${JSON.stringify(FAKE)} }, heartbeatMs: 100 });
+    sup.on('device-state', (s) => { if (s.state === 'online') console.log('HOST ' + sup.getStatus().hosts.fake.pid); });
+    sup.setDevices([${JSON.stringify(dev('orphan-check'))}]);
+    setInterval(() => {}, 1000);`;
+  const parent = spawn(process.execPath, ['-e', script], { stdio: ['ignore', 'pipe', 'inherit'] });
+  try {
+    let out = '';
+    parent.stdout.on('data', (d) => (out += d));
+    const hostPid = await until(() => Number((/HOST (\d+)/.exec(out) || [])[1]) || null, 10000, 'driver host pid');
+    assert.equal(alive(hostPid), true);
+    parent.kill('SIGKILL');
+    await until(() => !alive(hostPid), 5000, `driver host ${hostPid} to exit after its parent was killed`);
+  } finally {
+    parent.kill('SIGKILL');
+  }
+});

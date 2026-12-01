@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Manifold as a launchd daemon (macOS). NOT TESTED ON macOS: written and reviewed on Linux.
+
+  Installed by service/macos/install.sh to /Library/LaunchDaemons/com.manifold.server.plist, which
+  also creates the hidden service user _manifold and the folders, and fills in the Node.js path
+  (__NODE__ below). By hand: fix the paths, then
+      sudo launchctl bootstrap system /Library/LaunchDaemons/com.manifold.server.plist
+
+  Everyday commands:
+      sudo launchctl print system/com.manifold.server       is it running? (state, pid, last exit code)
+      sudo launchctl kickstart -k system/com.manifold.server restart (after changing the settings)
+      tail -f /usr/local/var/log/manifold/manifold.log       the log
+
+  KeepAlive restarts Manifold whenever it exits; ThrottleInterval keeps at least 10 s between
+  starts so a failing start does not spin. Stopping (launchctl bootout) sends SIGTERM, then
+  SIGKILL after ExitTimeOut seconds: Manifold's graceful shutdown takes at most 10 s.
+
+  Files: app /usr/local/manifold, settings /usr/local/etc/manifold/manifold.env,
+  data /usr/local/var/manifold, log /usr/local/var/log/manifold/manifold.log.
+-->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.manifold.server</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/usr/local/manifold/bin/manifold</string>
+  </array>
+  <key>WorkingDirectory</key>
+  <string>/usr/local/manifold/server</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>MANIFOLD_ENV_FILE</key>
+    <string>/usr/local/etc/manifold/manifold.env</string>
+    <key>MANIFOLD_DATA_DIR</key>
+    <string>/usr/local/var/manifold</string>
+    <key>MANIFOLD_NODE</key>
+    <string>__NODE__</string>
+    <key>NODE_ENV</key>
+    <string>production</string>
+  </dict>
+  <key>UserName</key>
+  <string>_manifold</string>
+  <key>GroupName</key>
+  <string>_manifold</string>
+  <key>Umask</key>
+  <integer>63</integer>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+  <key>ThrottleInterval</key>
+  <integer>10</integer>
+  <key>ExitTimeOut</key>
+  <integer>20</integer>
+  <key>StandardOutPath</key>
+  <string>/usr/local/var/log/manifold/manifold.log</string>
+  <key>StandardErrorPath</key>
+  <string>/usr/local/var/log/manifold/manifold.log</string>
+  <key>SoftResourceLimits</key>
+  <dict>
+    <key>NumberOfFiles</key>
+    <integer>65536</integer>
+  </dict>
+</dict>
+</plist>

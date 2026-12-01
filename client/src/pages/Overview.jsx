@@ -10,7 +10,7 @@ import { api } from '@/lib/api';
 import { deviceBadge } from '@/lib/deviceStatus';
 import { ButtonLink, Banner, Panel, Stat, StatGroup, StatusDot, StatusText, Skeleton, Timestamp, Path, Table, THead, Th, Tr, Td, PageBody, toneOf, sentenceCase } from '@/components/ui';
 import PageHeader from '@/components/PageHeader';
-import { engineAttention, recordPending, storageAttention } from '@/lib/attention';
+import { driverHostAttention, engineAttention, recordPending, storageAttention } from '@/lib/attention';
 import { canaryAttention } from '@/lib/brokerHealth';
 
 /**
@@ -80,6 +80,7 @@ export default function Overview() {
   const [alerts, setAlerts] = useState(null); // { rules, recent } — config, polled slowly
   const [alertsError, setAlertsError] = useState(null);
   const [devices, setDevices] = useState([]); // southbound devices (Modbus, S7, EtherNet/IP)
+  const [driverHosts, setDriverHosts] = useState({}); // driver host processes: a parked one needs a restart
   const devicesVersion = useStore((s) => s.devicesVersion);
   const deviceStates = useStore((s) => s.deviceStates);
 
@@ -87,7 +88,11 @@ export default function Overview() {
     let live = true;
     api
       .devices()
-      .then((r) => live && setDevices(r.devices || []))
+      .then((r) => {
+        if (!live) return;
+        setDevices(r.devices || []);
+        setDriverHosts(r.hosts || {});
+      })
       .catch(() => live && setDevices([])); // the count shows 0; the Devices page reports the error
     return () => {
       live = false;
@@ -221,6 +226,7 @@ export default function Overview() {
   for (const c of opcua) {
     if (c.status !== 'connected') issues.push({ key: `o-${c.id}`, tone: toneOf(c.status) === 'warn' ? 'warn' : 'bad', what: c.name, detail: `OPC UA server ${c.status}`, to: '/opcua' });
   }
+  issues.push(...driverHostAttention(driverHosts));
   for (const { d, badge } of deviceRows) {
     if (d.enabled !== false && badge.key !== 'online') issues.push({ key: `d-${d.id}`, tone: toneOf(badge.status) === 'warn' ? 'warn' : 'bad', what: d.name, detail: `Device ${badge.label.toLowerCase()}`, to: '/devices' });
   }
