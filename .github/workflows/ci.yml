@@ -233,7 +233,9 @@ jobs:
           # about our unit that is allowed. Messages about the runner's own unit files are not ours.
           if grep -e 'manifold\.service' "$RUNNER_TEMP/verify.txt" | grep -v -e 'is not executable: No such file or directory' | grep -q .; then exit 1; fi
           shellcheck bin/manifold service/linux/install.sh service/macos/install.sh
-          bash service/linux/install.sh --dry-run > /dev/null
+          # The installer is run the way a user runs it: from the unpacked release archive.
+          mkdir "$RUNNER_TEMP/unpacked" && tar -xzf "$RUNNER_TEMP"/release/manifold-*.tar.gz -C "$RUNNER_TEMP/unpacked"
+          (cd "$RUNNER_TEMP"/unpacked/manifold-* && bash service/linux/install.sh --dry-run > /dev/null)
           python3 -c "import plistlib,sys; plistlib.load(open('service/macos/com.manifold.server.plist','rb'))"
 
   # The same build the Pages workflow deploys, without deploying: a docs change that would break the site
