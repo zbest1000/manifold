@@ -3,6 +3,10 @@
 > **Goal:** a running Manifold with a broker connected, a device polled, its tags
 > mapped, and the result visible in the Unified Namespace, in about fifteen minutes.
 
+> **Never installed a server before?** The [Install guide](Install-Guide) walks through it step by step, with
+> pictures: what to download, what to do with the file, the access token, and running Manifold as a service.
+> Come back here when Manifold opens in your browser.
+
 ## What you need
 
 - Node.js **20.19+ or 22.12+** — the OPC UA client needs `require(ESM)` support and the client build tool (Vite) needs these versions.

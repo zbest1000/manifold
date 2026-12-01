@@ -224,6 +224,14 @@ test('a data directory that cannot be created, or is not a directory: exit 5 wit
   assert.match(s.output(), /is not a directory/);
 });
 
+test('a data directory on a file system that refuses new directories (procfs): exit 5, not a silent hang', { skip: process.platform !== 'linux' && 'procfs is Linux only' }, async () => {
+  const s = await startServer({ dataDir: '/proc/manifold-no-such-dir/data', expectExit: true });
+  const r = await Promise.race([s.exited, new Promise((resolve) => setTimeout(() => resolve({ code: 'still running after 10 s' }), 10000))]);
+  if (r.code === 'still running after 10 s') await s.stop().catch(() => {});
+  assert.equal(r.code, EXIT.DATA_DIR, s.output());
+  assert.match(s.output(), /FATAL: cannot create the data directory \/proc\/manifold-no-such-dir\/data/);
+});
+
 test('a missing data directory is created (first start)', async () => {
   const dir = path.join(tmp(), 'nested', 'data');
   const s = await startServer({ dataDir: dir });

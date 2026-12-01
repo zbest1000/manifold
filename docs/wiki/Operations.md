@@ -431,6 +431,9 @@ message naming the directory and the user.
 
 ## Running as a service
 
+> **Installing for the first time?** The [Install guide](Install-Guide) is the step-by-step walk-through with
+> pictures (download, unpack, token, install, browser, reboot test). This section is the reference behind it.
+
 Manifold is one Node.js process (plus one child process per device-driver protocol, which it starts
 and stops itself). Run it under a service manager so it starts at boot and is restarted when it
 exits. Everything below is in the `service/` folder of the release archive and the repository.
@@ -603,7 +606,9 @@ Every service manager above restarts on any exit; the code says why it stopped.
 | 7 | `profiles.json` is damaged and no backup could be restored |
 | 8 | Node.js missing or older than 20.19 (`bin/manifold`) |
 
-Codes 3 to 8 print one line starting `[manifold] FATAL:` that says what to do.
+Codes 3 to 7 print one line starting `[manifold] FATAL:` that says what to do; code 8 comes from the
+launcher, which prints `manifold: Node.js was not found ...` or `manifold: Node.js ... is too old ...`.
+The [Install guide](Install-Guide#11-if-something-goes-wrong) lists each message with what to do about it.
 
 ### Shutdown and crash policy
 

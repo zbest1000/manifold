@@ -64,10 +64,39 @@ function die(code, message) {
  * Make sure the data directory exists and is writable before any store opens it. Exits (code 5)
  * with a message naming the directory, the user and the fix.
  */
+/**
+ * Create `dir` and its missing parents, one level at a time. Not `mkdirSync(..., { recursive: true })`:
+ * on a file system that answers ENOENT for a mkdir inside an existing directory (procfs does), Node's
+ * recursive mkdir never returns, and the server would hang at start without printing anything.
+ */
+function mkdirp(dir) {
+  const missing = [];
+  let cur = path.resolve(dir);
+  for (;;) {
+    try {
+      fs.statSync(cur);
+      break;
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error;
+    }
+    missing.push(cur);
+    const parent = path.dirname(cur);
+    if (parent === cur) break;
+    cur = parent;
+  }
+  for (const d of missing.reverse()) {
+    try {
+      fs.mkdirSync(d, { mode: 0o700 });
+    } catch (error) {
+      if (error.code !== 'EEXIST') throw error;
+    }
+  }
+}
+
 function prepareDataDir(dir) {
   const who = typeof process.getuid === 'function' ? ` (running as uid ${process.getuid()})` : '';
   try {
-    fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+    mkdirp(dir);
   } catch (error) {
     if (error.code === 'EEXIST') die(EXIT.DATA_DIR, `the data directory ${dir} is not a directory. Set MANIFOLD_DATA_DIR to a directory.`);
     die(EXIT.DATA_DIR, `cannot create the data directory ${dir}: ${error.code || error.message}${who}. ` +

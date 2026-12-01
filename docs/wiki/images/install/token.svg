@@ -1,0 +1,108 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="ig" width="600" height="580" viewBox="0 0 600 580" role="img" aria-labelledby="t d">
+<title id="t">The access token works like a key</title>
+<desc id="d">Top: a browser shows the page Manifold is locked with a field for the access token and an Unlock button. A key travels from the browser to the Manifold server, which has a padlock. The token is typed once and the browser remembers it. Bottom left: without a token, only the Manifold computer itself can open the page. Bottom right: with a token, other computers can open it after entering the token.</desc>
+<style>
+/* One style block, identical in every install-guide figure. Colours are the application's tokens
+   (client/src/index.css): light by default, dark when the viewer prefers dark. */
+.ig{--bg:#ffffff;--soft:#f0f0f2;--line:#cdcdd2;--ink:#17171a;--mut:#55555c;--acc:#00747d;--accs:#dcf0f1;--onacc:#ffffff;--good:#137a48;--goods:#def3e7;--warn:#975a00;--warns:#f8ecd6;--bad:#c4282e;--bads:#fbe4e4;font-family:system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif}
+@media (prefers-color-scheme:dark){.ig{--bg:#161617;--soft:#232326;--line:#3a3a3e;--ink:#ececee;--mut:#a3a3a9;--acc:#2cc5cf;--accs:#12383b;--onacc:#04191b;--good:#3fc184;--goods:#143526;--warn:#e3a33a;--warns:#3a2c12;--bad:#f06a63;--bads:#3d1c1a}}
+.ig .bg{fill:var(--bg);stroke:var(--line);stroke-width:1.5}
+.ig .s{fill:none;stroke:var(--ink);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+.ig .s2{fill:none;stroke:var(--ink);stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.ig .s4{fill:none;stroke:var(--ink);stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
+.ig .f-bg{fill:var(--bg)}
+.ig .f-soft{fill:var(--soft)}
+.ig .f-ink{fill:var(--ink)}
+.ig .f-mut{fill:var(--mut)}
+.ig .f-acc{fill:var(--acc)}
+.ig .f-accs{fill:var(--accs)}
+.ig .f-good{fill:var(--good)}
+.ig .f-goods{fill:var(--goods)}
+.ig .f-warn{fill:var(--warn)}
+.ig .f-warns{fill:var(--warns)}
+.ig .f-bad{fill:var(--bad)}
+.ig .f-bads{fill:var(--bads)}
+.ig .c-acc{stroke:var(--acc)}
+.ig .c-mut{stroke:var(--mut)}
+.ig .c-line{stroke:var(--line)}
+.ig .c-good{stroke:var(--good)}
+.ig .c-warn{stroke:var(--warn)}
+.ig .c-bad{stroke:var(--bad)}
+.ig .c-on{stroke:var(--onacc)}
+.ig .c-none{stroke:none}
+.ig .dash{stroke-dasharray:2 9}
+.ig text{fill:var(--ink);font-size:18px}
+.ig .b{font-weight:700}
+.ig .sm{font-size:16px}
+.ig .lg{font-size:22px}
+.ig .m{fill:var(--mut)}
+.ig .a{fill:var(--acc)}
+.ig .g{fill:var(--good)}
+.ig .w{fill:var(--warn)}
+.ig .r{fill:var(--bad)}
+.ig .on{fill:var(--onacc)}
+.ig .k{fill:var(--bg)}
+.ig .mono{font-family:ui-monospace,'SF Mono',Menlo,Consolas,'Liberation Mono',monospace}
+.ig .mid{text-anchor:middle}
+.ig .end{text-anchor:end}
+</style>
+<rect class="bg" x="1" y="1" width="598" height="578" rx="18"/>
+<!-- browser -->
+<rect class="s f-bg" x="30" y="36" width="250" height="208" rx="14"/>
+<path class="s" d="M30 72H280"/>
+<circle class="f-mut" cx="50" cy="54" r="4.500"/><circle class="f-mut" cx="65" cy="54" r="4.500"/><circle class="f-mut" cx="80" cy="54" r="4.500"/>
+<text class="b sm" x="50" y="104">Manifold is locked</text>
+<text class="sm m" x="50" y="134">Access token</text>
+<rect class="s2 f-soft" x="50" y="144" width="210" height="34" rx="8"/>
+<circle class="f-ink" cx="68" cy="161" r="4"/><circle class="f-ink" cx="84" cy="161" r="4"/><circle class="f-ink" cx="100" cy="161" r="4"/><circle class="f-ink" cx="116" cy="161" r="4"/><circle class="f-ink" cx="132" cy="161" r="4"/><circle class="f-ink" cx="148" cy="161" r="4"/><circle class="f-ink" cx="164" cy="161" r="4"/>
+<rect class="f-acc" x="50" y="190" width="210" height="34" rx="8"/>
+<text class="sm b on mid" x="155" y="212.500">Unlock</text>
+
+<!-- key on its way -->
+<path class="s c-acc" d="M292 140H394M386 132L394 140L386 148"/>
+<g transform="translate(336 106)">
+  <circle class="s f-bg" cx="-13" cy="0" r="10"/>
+  <path class="s" d="M-3 0H24M15 0V8M22 0V6"/>
+</g>
+<text class="sm b a mid" x="340" y="172">typed once</text>
+
+<!-- server -->
+<rect class="s4 c-acc f-bg" x="404" y="60" width="166" height="160" rx="16"/>
+<rect class="s" x="462" y="112" width="50" height="40" rx="7"/>
+<path class="s" d="M473 112V100a14 14 0 0 1 28 0V112"/>
+<circle class="f-ink" cx="487" cy="129" r="4.500"/><path class="s" d="M487 131V140"/>
+<text class="b mid" x="487" y="186">Manifold</text>
+<text class="sm m mid" x="487" y="207">port 5000</text>
+
+<text class="sm m mid" x="300" y="280">The browser remembers the token. Each person needs it once.</text>
+
+<!-- without a token -->
+<rect class="s f-soft" x="30" y="308" width="260" height="240" rx="16"/>
+<text class="b" x="52" y="344">Without a token</text>
+<rect class="s f-bg" x="62" y="372" width="56" height="40" rx="5"/>
+<path class="s" d="M90 412V424M76 424H104"/>
+<path class="s c-good" d="M74 366C74 340 106 340 106 364M99 357L106 365L113 357"/>
+<rect class="s2 c-mut f-bg" x="206" y="372" width="56" height="40" rx="5"/>
+<path class="s2 c-mut" d="M234 412V424M220 424H248"/>
+<path class="s c-bad dash" d="M128 392H196"/>
+<path class="s c-bad" d="M154 384L170 400M170 384L154 400"/>
+<text class="sm" x="52" y="466">Only the Manifold computer</text>
+<text class="sm" x="52" y="488">itself can open the page.</text>
+<text class="sm m" x="52" y="524">Good for a first look.</text>
+
+<!-- with a token -->
+<rect class="s f-soft" x="310" y="308" width="260" height="240" rx="16"/>
+<text class="b" x="332" y="344">With a token</text>
+<rect class="s f-bg" x="342" y="372" width="56" height="40" rx="5"/>
+<path class="s" d="M370 412V424M356 424H384"/>
+<rect class="s f-bg" x="486" y="372" width="56" height="40" rx="5"/>
+<path class="s" d="M514 412V424M500 424H528"/>
+<path class="s c-good" d="M408 392H476M416 384L408 392L416 400M468 384L476 392L468 400"/>
+<g transform="translate(440 370)">
+  <circle class="s2 f-bg" cx="-9" cy="0" r="6.500"/>
+  <path class="s2" d="M-2.500 0H16M10 0V5.500M15 0V4"/>
+</g>
+<text class="sm" x="332" y="466">Other computers can open it,</text>
+<text class="sm" x="332" y="488">after entering the token.</text>
+<text class="sm m" x="332" y="524">Needed for normal use.</text>
+</svg>

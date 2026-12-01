@@ -16,8 +16,11 @@ How the pieces fit is drawn in the [README](https://github.com/zbest1000/manifol
 
 ## 🚀 Start here
 
+**Installing for the first time?** Follow the **[Install guide](Install-Guide)**: it starts before the first command and has a picture for every step.
+
 | | Guide | You will learn |
 |---|---|---|
+| 🧭 | **[Install guide](Install-Guide)** | **New here? Start with this.** Step by step, with pictures, for someone who has never installed a server: what you need, which file to download, the access token, installing on Linux, Windows, macOS or Docker, opening it in a browser, and what to do when something goes wrong |
 | 🏁 | **[Getting Started](Getting-Started)** | Install, run (source or Docker image), connect a broker, add a device, map its tags, and see them in the UNS |
 | 🎨 | **[User interface](User-Interface)** | Layout, light and dark themes, keyboard shortcuts, what accessibility testing covers, deep links, phones |
 | 📶 | **[Broker Setup](Broker-Setup)** | Intake QoS, transports and MQTT 5, shared subscriptions, the EMQX ACL recipe, admin APIs for consumer lineage, the security posture, the opt-in canary, public test-broker presets |

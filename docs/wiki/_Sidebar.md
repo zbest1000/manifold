@@ -2,6 +2,7 @@
 
 **Guides**
 
+- 🧭 [Install guide](Install-Guide)
 - 🏁 [Getting Started](Getting-Started)
 - 🎨 [User interface](User-Interface)
 - 📶 [Broker Setup](Broker-Setup)

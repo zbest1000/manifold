@@ -336,6 +336,9 @@ html:not(.js) .needs-js { display: none !important; }
 .prose blockquote { margin: 0 0 1em; padding: 0.6em 1em; border-left: 3px solid var(--accent); background: var(--bg-soft); border-radius: 0 10px 10px 0; color: var(--muted); }
 .prose blockquote > :last-child { margin-bottom: 0; }
 .prose img { display: block; border: 1px solid var(--border); border-radius: 10px; margin: 1.2em 0; }
+/* Drawings that follow the theme are inline SVG (site/lib/figures.mjs); they carry their own background. */
+.prose .figure { display: block; margin: 1.4em 0; }
+.prose .figure svg { display: block; width: 100%; max-width: 640px; height: auto; }
 .prose details { margin: 0 0 1em; border: 1px solid var(--border); border-radius: 10px; padding: 0.6em 1em; background: var(--panel); }
 .prose summary { cursor: pointer; font-weight: 600; }
 .prose details[open] summary { margin-bottom: 0.6em; }

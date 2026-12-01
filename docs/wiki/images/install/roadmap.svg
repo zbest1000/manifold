@@ -1,0 +1,143 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="ig" width="600" height="740" viewBox="0 0 600 740" role="img" aria-labelledby="t d">
+<title id="t">The road map: eight steps from a spare computer to a running Manifold</title>
+<desc id="d">A winding road with eight numbered stops. 1 Get ready: a computer that stays on. 2 Node.js: one free download. 3 Download the release file. 4 Unpack it and look inside. 5 Token: your access key. 6 Install with one command. 7 Open the browser on port 5000. 8 It runs by itself after a reboot or a crash. The numbers match the section numbers of the guide.</desc>
+<style>
+/* One style block, identical in every install-guide figure. Colours are the application's tokens
+   (client/src/index.css): light by default, dark when the viewer prefers dark. */
+.ig{--bg:#ffffff;--soft:#f0f0f2;--line:#cdcdd2;--ink:#17171a;--mut:#55555c;--acc:#00747d;--accs:#dcf0f1;--onacc:#ffffff;--good:#137a48;--goods:#def3e7;--warn:#975a00;--warns:#f8ecd6;--bad:#c4282e;--bads:#fbe4e4;font-family:system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif}
+@media (prefers-color-scheme:dark){.ig{--bg:#161617;--soft:#232326;--line:#3a3a3e;--ink:#ececee;--mut:#a3a3a9;--acc:#2cc5cf;--accs:#12383b;--onacc:#04191b;--good:#3fc184;--goods:#143526;--warn:#e3a33a;--warns:#3a2c12;--bad:#f06a63;--bads:#3d1c1a}}
+.ig .bg{fill:var(--bg);stroke:var(--line);stroke-width:1.5}
+.ig .s{fill:none;stroke:var(--ink);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+.ig .s2{fill:none;stroke:var(--ink);stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.ig .s4{fill:none;stroke:var(--ink);stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
+.ig .f-bg{fill:var(--bg)}
+.ig .f-soft{fill:var(--soft)}
+.ig .f-ink{fill:var(--ink)}
+.ig .f-mut{fill:var(--mut)}
+.ig .f-acc{fill:var(--acc)}
+.ig .f-accs{fill:var(--accs)}
+.ig .f-good{fill:var(--good)}
+.ig .f-goods{fill:var(--goods)}
+.ig .f-warn{fill:var(--warn)}
+.ig .f-warns{fill:var(--warns)}
+.ig .f-bad{fill:var(--bad)}
+.ig .f-bads{fill:var(--bads)}
+.ig .c-acc{stroke:var(--acc)}
+.ig .c-mut{stroke:var(--mut)}
+.ig .c-line{stroke:var(--line)}
+.ig .c-good{stroke:var(--good)}
+.ig .c-warn{stroke:var(--warn)}
+.ig .c-bad{stroke:var(--bad)}
+.ig .c-on{stroke:var(--onacc)}
+.ig .c-none{stroke:none}
+.ig .dash{stroke-dasharray:2 9}
+.ig text{fill:var(--ink);font-size:18px}
+.ig .b{font-weight:700}
+.ig .sm{font-size:16px}
+.ig .lg{font-size:22px}
+.ig .m{fill:var(--mut)}
+.ig .a{fill:var(--acc)}
+.ig .g{fill:var(--good)}
+.ig .w{fill:var(--warn)}
+.ig .r{fill:var(--bad)}
+.ig .on{fill:var(--onacc)}
+.ig .k{fill:var(--bg)}
+.ig .mono{font-family:ui-monospace,'SF Mono',Menlo,Consolas,'Liberation Mono',monospace}
+.ig .mid{text-anchor:middle}
+.ig .end{text-anchor:end}
+</style>
+<rect class="bg" x="1" y="1" width="598" height="738" rx="18"/>
+<!-- the road -->
+<path class="s c-line" style="stroke-width:26" d="M160 120H440C566 120 566 285 440 285H160C34 285 34 450 160 450H440C566 450 566 615 440 615H160"/>
+<path class="s c-acc dash" style="stroke-width:3" d="M160 120H440C566 120 566 285 440 285H160C34 285 34 450 160 450H440C566 450 566 615 440 615H160"/>
+
+<!-- 1 Get ready -->
+<g transform="translate(160 120)">
+  <circle class="s f-bg" r="44"/>
+  <rect class="s" x="-22" y="-20" width="44" height="30" rx="4"/>
+  <path class="s" d="M0 10V20M-11 20H11"/>
+  <path class="s2 c-acc" d="M-12 -4h8l4 -8l5 14l3 -6h6"/>
+  <circle class="f-acc" cx="-34" cy="-34" r="15"/><text class="b on mid sm" x="-34" y="-28.500">1</text>
+  <text class="b mid" y="72">Get ready</text>
+  <text class="sm m mid" y="95">a PC that stays on</text>
+</g>
+
+<!-- 2 Node.js -->
+<g transform="translate(440 120)">
+  <circle class="s f-bg" r="44"/>
+  <path class="s" d="M0 -25L21.500 -12.500V12.500L0 25L-21.500 12.500V-12.500Z"/>
+  <text class="b mid sm" y="6">JS</text>
+  <circle class="f-acc" cx="-34" cy="-34" r="15"/><text class="b on mid sm" x="-34" y="-28.500">2</text>
+  <text class="b mid" y="72">Node.js</text>
+  <text class="sm m mid" y="95">one free download</text>
+</g>
+
+<!-- 3 Download -->
+<g transform="translate(440 285)">
+  <circle class="s f-bg" r="44"/>
+  <path class="s" d="M0 -23V7M-12 -5L0 7L12 -5"/>
+  <path class="s" d="M-22 9V20H22V9"/>
+  <circle class="f-acc" cx="-34" cy="-34" r="15"/><text class="b on mid sm" x="-34" y="-28.500">3</text>
+  <text class="b mid" y="72">Download</text>
+  <text class="sm m mid" y="95">the release file</text>
+</g>
+
+<!-- 4 Unpack -->
+<g transform="translate(160 285)">
+  <circle class="s f-bg" r="44"/>
+  <path class="s" d="M-20 -2V20H20V-2M-20 -2H20M-20 -2L-28 -13M20 -2L28 -13"/>
+  <path class="s c-acc" d="M0 10V-24M-8 -16L0 -24L8 -16"/>
+  <circle class="f-acc" cx="-34" cy="-34" r="15"/><text class="b on mid sm" x="-34" y="-28.500">4</text>
+  <text class="b mid" y="72">Unpack</text>
+  <text class="sm m mid" y="95">and look inside</text>
+</g>
+
+<!-- 5 Token -->
+<g transform="translate(160 450)">
+  <circle class="s f-bg" r="44"/>
+  <circle class="s" cx="-13" cy="0" r="11"/>
+  <path class="s" d="M-2 0H26M16 0V9M24 0V7"/>
+  <circle class="f-acc" cx="-34" cy="-34" r="15"/><text class="b on mid sm" x="-34" y="-28.500">5</text>
+  <text class="b mid" y="72">Token</text>
+  <text class="sm m mid" y="95">your access key</text>
+</g>
+
+<!-- 6 Install -->
+<g transform="translate(440 450)">
+  <circle class="s f-bg" r="44"/>
+  <rect class="s" x="-24" y="-18" width="48" height="36" rx="5"/>
+  <path class="s c-acc" d="M-14 -6L-6 0L-14 6"/>
+  <path class="s" d="M0 8H12"/>
+  <circle class="f-acc" cx="-34" cy="-34" r="15"/><text class="b on mid sm" x="-34" y="-28.500">6</text>
+  <text class="b mid" y="72">Install</text>
+  <text class="sm m mid" y="95">one command</text>
+</g>
+
+<!-- 7 Open browser -->
+<g transform="translate(440 615)">
+  <circle class="s f-bg" r="44"/>
+  <rect class="s" x="-24" y="-18" width="48" height="36" rx="5"/>
+  <path class="s" d="M-24 -7H24"/>
+  <path class="s2 c-acc" d="M-14 2H14M-14 9H4"/>
+  <circle class="f-acc" cx="-34" cy="-34" r="15"/><text class="b on mid sm" x="-34" y="-28.500">7</text>
+  <text class="b mid" y="72">Open browser</text>
+  <text class="sm m mid" y="95">port 5000</text>
+</g>
+
+<!-- 8 Runs by itself -->
+<g transform="translate(160 615)">
+  <circle class="s f-bg" r="44"/>
+  <path class="s" d="M19 -9A21 21 0 1 0 21 3"/>
+  <path class="s" d="M21 -20V-8H9"/>
+  <path class="s c-good" d="M-9 0L-2 7L9 -6"/>
+  <circle class="f-acc" cx="-34" cy="-34" r="15"/><text class="b on mid sm" x="-34" y="-28.500">8</text>
+  <text class="b mid" y="72">Runs by itself</text>
+  <text class="sm m mid" y="95">after a reboot or crash</text>
+</g>
+
+<!-- direction of travel -->
+<path class="s c-acc" d="M293 111L302 120L293 129"/>
+<path class="s c-acc" d="M307 276L298 285L307 294"/>
+<path class="s c-acc" d="M293 441L302 450L293 459"/>
+<path class="s c-acc" d="M307 606L298 615L307 624"/>
+</svg>

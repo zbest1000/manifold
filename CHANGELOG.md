@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Install guide for first-time installers** ([docs/wiki/Install-Guide.md](docs/wiki/Install-Guide.md)): one page that
+  starts before the first command (what you need, where to put the computer on the network, which of the five
+  ways to install), then Node.js, which release file to download and what not to download, unpacking, the access
+  token, numbered steps with the expected output for Linux, Windows, macOS, Docker Compose and `bin/manifold`,
+  opening it in a browser, the reboot test, where every file lives, backup, upgrade, uninstall, and a table of
+  what to do for each message. Eight original drawings (`docs/wiki/images/install/*.svg`) follow the light or dark
+  colour scheme by themselves on GitHub and the wiki; the website puts them inline so they also follow its theme
+  switch, and its build fails on a drawing that loads anything, runs script or lacks a title and description.
+  `INSTALL.txt` in the release archive now points to the guide.
 - The website is generated from the repository on every change to `main` and after each release: a landing page
   built from marked README sections, `package.json`, the newest release notes and the MCP tool count, and every
   wiki page plus the architecture, security, changelog, known issues, releasing, design and release-notes documents
@@ -63,6 +72,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A data directory on a file system that refuses new directories (for example a path under `/proc`) made the server hang at start without a message; it now exits with code 5 and says why.
+- `engines` in `package.json` now says Node.js 20.19 or newer, the same as the launcher, the installers and the README.
 - One `POST /api/historians` with the id `__proto__` ended the process: the route re-throws an unexpected error
   after an `await`, and Express 4 dropped the rejected promise, so it became an unhandled rejection. A rejection in
   any route now answers 500.
