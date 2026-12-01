@@ -210,6 +210,30 @@ jobs:
           path: client/playwright-report
           retention-days: 7
 
+  # The same build the Pages workflow deploys, without deploying: a docs change that would break the site
+  # (missing README marker, broken link or anchor, missing image, Mermaid that does not parse, oversized
+  # page) fails here, before merge.
+  site:
+    name: Website build (no deploy)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22.x
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+      - name: Install site dependencies
+        working-directory: site
+        run: npm ci
+      - name: Test the site generator
+        working-directory: site
+        run: npm test
+      - name: Build the site
+        working-directory: site
+        run: npm run build
+
   audit:
     name: Dependency audit (high+)
     runs-on: ubuntu-latest
@@ -228,4 +252,7 @@ jobs:
         run: npm audit --omit=dev --audit-level=high
       - name: Audit mcp
         working-directory: mcp
+        run: npm audit --omit=dev --audit-level=high
+      - name: Audit site
+        working-directory: site
         run: npm audit --omit=dev --audit-level=high

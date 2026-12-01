@@ -1,0 +1,25 @@
+  <div class="docs">
+    <nav class="sidebar" id="sidebar" aria-label="Documentation">
+      <div class="drawer-head">
+        <button type="button" class="icon-btn drawer-close" aria-label="Close navigation">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+      {{sidebar}}
+    </nav>
+    <div class="scrim" aria-hidden="true"></div>
+    {{toc}}
+    <main id="main" class="doc-main">
+      <article class="doc">
+        <header class="doc-header">
+          <h1 id="{{titleId}}">{{title}}</h1>
+          <p class="doc-meta">{{meta}}</p>
+        </header>
+        <div class="prose">
+{{body}}
+        </div>
+        <p class="doc-edit"><a href="{{editUrl}}">Edit this page on GitHub</a> · <a href="{{sourceUrl}}">View the source</a></p>
+        {{pager}}
+      </article>
+    </main>
+  </div>

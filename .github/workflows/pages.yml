@@ -1,19 +1,34 @@
 name: Pages
 
-# Publishes the static landing page in site/ to GitHub Pages. One-time setup:
-# repo Settings → Pages → Source → "GitHub Actions".
+# Builds the website from the repository (site/build.mjs: landing page from README.md, package.json, the newest
+# release notes and mcp/index.js; docs from docs/wiki/ and the repository documents) and publishes it to GitHub
+# Pages. The build fails, and nothing is deployed, on a missing README marker, a broken link or anchor, a missing
+# image, a Mermaid diagram that does not parse, or an oversized page.
+#
+# One-time setup: repo Settings → Pages → Source → "GitHub Actions".
 
 on:
   push:
     branches: [main]
-    paths: ['site/**', '.github/workflows/pages.yml']
+    # Path filters apply to the branch push only; GitHub does not evaluate them for tag pushes.
+    tags: ['v*']
+    paths:
+      - 'site/**'
+      - 'docs/**'
+      - 'README.md'
+      - 'ARCHITECTURE.md'
+      - 'SECURITY.md'
+      - 'CHANGELOG.md'
+      - 'DOCKER.md'
+      - 'package.json'
+      - 'mcp/index.js'
+      - '.github/workflows/pages.yml'
+  release:
+    types: [published]
   workflow_dispatch:
 
 permissions:
   contents: read
-  actions: read # the deploy step lists this run's artifacts
-  pages: write
-  id-token: write
 
 # One deploy at a time; don't cancel an in-flight publish.
 concurrency:
@@ -21,24 +36,71 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # A tag push or a published release redeploys the site from main, so the version and the release notes on the
+  # site update. It does so by starting this workflow on main: the github-pages environment only accepts deploys
+  # from the default branch, so a run on the tag itself could not deploy.
+  redeploy-from-main:
+    name: Rebuild the site from main after a release
+    if: github.event_name == 'release' || startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write # start this workflow on main
+    steps:
+      - name: Start the Pages workflow on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh workflow run pages.yml --ref main
+
   # Two jobs, as in GitHub's own Pages starter workflow: deploying in the same job right after the
   # upload sometimes found no artifact yet ("Found 0 artifact(s)") and failed the deploy.
   build:
-    name: Package site/
+    name: Build the site
+    if: github.event_name != 'release' && !startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: read # configure-pages reads the site URL
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # each docs page shows the date its source last changed
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22.x
+          cache: npm
+          cache-dependency-path: site/package-lock.json
       - name: Configure Pages
+        id: pages
         uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+      - name: Install site dependencies
+        working-directory: site
+        run: npm ci
+      - name: Test the site generator
+        working-directory: site
+        run: npm test
+      - name: Build the site
+        working-directory: site
+        env:
+          SITE_URL: ${{ steps.pages.outputs.base_url }}
+          SITE_BASE: ${{ steps.pages.outputs.base_path }}/
+        run: npm run build
       - name: Upload site artifact
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
-          path: site
+          path: site/dist
 
   deploy:
     name: Deploy to GitHub Pages
     needs: build
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read # the deploy step lists this run's artifacts
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

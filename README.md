@@ -4,11 +4,17 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](#license)
 [![Node](https://img.shields.io/badge/node-20.19%2B%20%7C%2022.12%2B-brightgreen.svg)](https://nodejs.org)
 
+<!-- site:description:start -->
+
 Manifold is a self-hosted web application that reads live data from your plant's brokers, OPC UA servers and devices, shows it as one browsable namespace, and republishes it in a clean, consistent shape for other systems.
+
+<!-- site:description:end -->
 
 **[Website](https://zbest1000.github.io/manifold/)** · **[Docs (wiki)](https://github.com/zbest1000/manifold/wiki)** · **[Architecture](ARCHITECTURE.md)** · **[Changelog](CHANGELOG.md)** · **[Security](SECURITY.md)**
 
 ## What you can do with it
+
+<!-- site:what-you-can-do:start -->
 
 - **See what is on your MQTT brokers** without writing code: every topic, its latest value, its rate, who publishes and who subscribes, decoded Sparkplug B (a standard payload and session format for plant data over MQTT), and a live tree of your namespace.
 - **Read PLCs, meters and controllers without risking a write.** The device drivers can only send read requests (Modbus TCP, Siemens S7, EtherNet/IP and more), and OPC UA servers are browsed and subscribed to, never written.
@@ -17,6 +23,10 @@ Manifold is a self-hosted web application that reads live data from your plant's
 - **Keep history** in InfluxDB, TimescaleDB or Timebase. Data is buffered on disk while the historian is down and delivered oldest first when it comes back.
 - **Get alarms** on silent topics, new topics and value thresholds, acknowledge them, and keep a history that survives restarts.
 - **Let an AI agent work with the same data** through the included MCP server, under the same tokens and audit log as the web UI.
+
+<!-- site:what-you-can-do:end -->
+
+<!-- site:screenshots:start -->
 
 <p align="center">
   <img src="docs/wiki/images/overview.png" alt="Manifold Overview page in the dark theme: Needs attention with firing alarms and an unreachable PLC, sources, data flow, connections and latest values for a demo plant" width="850">
@@ -29,28 +39,34 @@ Manifold is a self-hosted web application that reads live data from your plant's
 
 <sub>Screenshots are from the real application running against simulated devices and a simulated plant (demo data, not a customer site).</sub>
 
+<!-- site:screenshots:end -->
+
 ## How it works
+
+<!-- site:how-it-works:start -->
 
 Manifold is a Node.js server with a browser UI. It connects out to your data sources, keeps the latest value of everything it sees in memory, and runs four engines over that live stream: **mappings** (tags into UNS topics), **pipelines** (topic-to-topic routes), **alerts** and the **recorder**. Each device protocol runs in its own supervised child process, so a crashing driver cannot take the server down.
 
 ```mermaid
-flowchart LR
-    subgraph access["Who uses it"]
-        UI["Web UI (browser)"]
-        MCP["MCP server (mcp/)<br/>AI agents"]
-        SCRIPT["Scripts, Prometheus"]
-    end
-
+flowchart TB
     subgraph sources["Sources"]
+        direction LR
         IOTB["IoT bridges<br/>Zigbee2MQTT, Tasmota, ..."]
         BRK["MQTT brokers"]
         OPC["OPC UA servers"]
         PLC["PLCs, meters,<br/>controllers"]
     end
 
+    subgraph access["Who uses it"]
+        direction LR
+        UI["Web UI (browser)"]
+        MCP["MCP server (mcp/)<br/>AI agents"]
+        SCRIPT["Scripts, Prometheus"]
+    end
+
     subgraph server["Manifold server"]
-        API["REST API and Socket.IO<br/>tokens and roles"]
         ING["Ingest<br/>MQTT intake, OPC UA client,<br/>driver processes"]
+        API["REST API and Socket.IO<br/>tokens and roles"]
         STORE["Topic store<br/>latest values, UNS view"]
         MAP["Mappings and<br/>Pipelines"]
         ALR["Alerts"]
@@ -59,34 +75,38 @@ flowchart LR
     end
 
     subgraph outputs["Outputs"]
+        direction LR
         UNS["UNS topics on a broker"]
         SPB["Sparkplug B on a broker"]
         HIS[("Historians<br/>InfluxDB, TimescaleDB, Timebase")]
         WH["Webhooks"]
     end
 
-    UI -- "REST + Socket.IO" --> API
-    MCP -- "REST" --> API
-    SCRIPT -- "REST, /metrics" --> API
-    API -- "config, queries" --> STORE
-
     IOTB -- "publish over MQTT" --> BRK
     BRK -- "messages (subscribe)" --> ING
     OPC -- "values (read-only)" --> ING
     PLC -- "registers, tags (read-only)" --> ING
+    UI -- "REST + Socket.IO" --> API
+    MCP -- "REST" --> API
+    SCRIPT -- "REST, /metrics" --> API
     ING -- "values with quality and time" --> STORE
+    API -- "config, queries" --> STORE
     STORE -- "live stream" --> MAP & ALR & REC
     MAP -- "values, TVQ, objects" --> UNS
     MAP -- "BIRTH / DATA" --> SPB
-    MAP -- "points" --> OUT
-    REC -- "points" --> OUT
+    MAP --> OUT
+    REC --> OUT
     OUT -- "batches, oldest first" --> HIS
     ALR -- "alarm events" --> WH
 ```
 
 The full set of diagrams (processes, the path of one value from a PLC register to a historian row, driver supervision, mappings, store-and-forward, security boundaries, alarms and deployment) is in [ARCHITECTURE.md](ARCHITECTURE.md#diagrams).
 
+<!-- site:how-it-works:end -->
+
 ## Quick start
+
+<!-- site:quick-start:start -->
 
 ### Docker
 
@@ -121,7 +141,11 @@ npm start              # serves the API and the built UI on http://localhost:500
 
 Next steps (connect a broker, add a device, map its tags) are in [Getting started](docs/wiki/Getting-Started.md).
 
+<!-- site:quick-start:end -->
+
 ## What it connects to
+
+<!-- site:connects-to:start -->
 
 | Source or target | How | Read-only? | Status |
 |---|---|---|---|
@@ -139,13 +163,19 @@ Next steps (connect a broker, add a device, map its tags) are in [Getting starte
 
 Payloads in JSON, text, Sparkplug B, CBOR, MessagePack, SenML, Protobuf and Avro are decoded. Driver details: [Devices and Drivers](docs/wiki/Devices-and-Drivers.md). IoT details: [IoT devices over MQTT](docs/wiki/IoT-Devices-over-MQTT.md).
 
+<!-- site:connects-to:end -->
+
 ## Security
+
+<!-- site:security:start -->
 
 - **Drivers cannot write.** Each driver builds every frame through one encoder with an allowlist of read services, and tests prove nothing else reaches a socket. Many plant protocols do not authenticate clients, so other machines on that network still can write.
 - **Tokens and roles.** `MANIFOLD_AUTH_TOKEN` (admin), `MANIFOLD_VIEWER_TOKEN` (read-only) or named tokens in `MANIFOLD_TOKENS` protect the REST API and the Socket.IO connection the same way.
 - **No token, local only.** Without a token the server binds `127.0.0.1` and answers only to loopback host names (add names with `MANIFOLD_ALLOWED_HOSTS`), so a web page you visit cannot drive it.
 - **Egress guard.** Network scans, alert webhooks, device targets and the outbound HTTP clients never reach cloud-metadata addresses, and reach loopback or private addresses only when you allow it (`MANIFOLD_ALLOW_PRIVATE_TARGETS`, `MANIFOLD_ALLOW_LOOPBACK_DEVICES`). Brokers, OPC UA servers and historians are configured by an admin and may be on the LAN, but refuse link-local and metadata addresses.
 - Reporting a vulnerability and the full deployment checklist: [SECURITY.md](SECURITY.md). Operating details: [Operations](docs/wiki/Operations.md).
+
+<!-- site:security:end -->
 
 ## Configuration
 
@@ -198,7 +228,13 @@ Limits and their settings are explained in [Operations: limits](docs/wiki/Operat
 
 ## MCP server
 
-The MCP server (`mcp/`) lets an MCP client such as an AI agent use Manifold through its REST API: 83 tools for brokers, topics, the UNS, pipelines, historians, mappings, alerts, IoT devices, OPC UA, CESMII and i3X. There are no device or device-profile management tools yet. Run it next to a running backend:
+<!-- site:mcp:start -->
+
+The MCP server (`mcp/`) lets an MCP client such as an AI agent use Manifold through its REST API: 83 tools for brokers, topics, the UNS, pipelines, historians, mappings, alerts, IoT devices, OPC UA, CESMII and i3X. There are no device or device-profile management tools yet.
+
+<!-- site:mcp:end -->
+
+Run it next to a running backend:
 
 ```json
 {
@@ -234,6 +270,14 @@ cd client && npm run build && npm run e2e      # Playwright against the built cl
 ```
 
 CI also runs an integration job against real EMQX, InfluxDB, TimescaleDB and Timebase containers. The screenshots in `docs/wiki/images/` are generated by `cd client && npm run build && npm run docs:shots`, which starts a simulated plant and captures every page; see [How the screenshots are made](docs/wiki/User-Interface.md#how-the-screenshots-are-made). Code layout and the test strategy: [ARCHITECTURE.md](ARCHITECTURE.md#repository-layout).
+
+The [website](https://zbest1000.github.io/manifold/) is generated from this repository by `site/` (landing page from the marked `<!-- site:... -->` sections of this README, `package.json`, the newest release notes and `mcp/index.js`; docs from `docs/wiki/` and the documents next to this file) and published by `.github/workflows/pages.yml` on every change to `main`:
+
+```bash
+npm run site:install && npm run site:build   # site/dist; fails on broken links, missing markers or images, bad diagrams
+npm run site:serve                           # http://127.0.0.1:4173/manifold/
+npm run site:test                            # generator tests and a full build
+```
 
 ## License
 

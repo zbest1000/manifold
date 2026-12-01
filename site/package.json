@@ -1,0 +1,22 @@
+{
+  "name": "manifold-site",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Builds the project website (landing page and docs) from the repository's Markdown into site/dist/",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "serve": "node serve.mjs",
+    "test": "node --test \"test/*.test.mjs\""
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "dependencies": {
+    "github-slugger": "2.0.0",
+    "highlight.js": "11.12.0",
+    "markdown-it": "15.0.3",
+    "mermaid": "12.3.0"
+  },
+  "license": "MIT"
+}

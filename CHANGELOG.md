@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The website is generated from the repository on every change to `main` and after each release: a landing page
+  built from marked README sections, `package.json`, the newest release notes and the MCP tool count, and every
+  wiki page plus the architecture, security, changelog, known issues, releasing, design and release-notes documents
+  as searchable docs pages with rendered diagrams. The build, also run in CI on pull requests, fails on broken
+  links or anchors, missing README markers or images, Mermaid that does not parse, and oversized pages.
+
 ### Changed
 
 - Dependencies: `pg` 8.23.1, `zustand` 5.1.0, `react` and `react-dom` 19.3.1, `@playwright/test` 1.65.1, and the
