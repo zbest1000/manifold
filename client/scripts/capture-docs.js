@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 /**
- * Regenerates the documentation screenshots (docs/wiki/images/*.png and the copies in site/assets/)
- * from the real application.
+ * Regenerates the documentation screenshots (docs/wiki/images/*.png) from the real application.
+ * The website (site/) uses these files directly.
  *
  *   cd client && npm run build && npm run docs:shots
  *   npm run docs:shots -- --only overview,trends     # just these images
- *   npm run docs:shots -- --out /tmp/shots           # write somewhere else (no site/assets copies)
+ *   npm run docs:shots -- --out /tmp/shots           # write somewhere else
  *   npm run docs:shots -- --serve                    # seed the demo plant and keep it running
  *   npm run docs:shots -- --attach --only trends     # capture against a running --serve instance
  *
@@ -48,10 +48,7 @@ const serverDir = path.join(root, 'server');
 const requireServer = createRequire(path.join(serverDir, 'package.json'));
 
 const WIKI_IMAGES = path.join(root, 'docs/wiki/images');
-const SITE_ASSETS = path.join(root, 'site/assets');
-/** Images the project website uses too; they must stay byte-identical to the wiki copies. */
 const STATE_FILE = path.join(os.tmpdir(), 'manifold-docs-serve.json');
-const SITE_COPIES = ['historians', 'overview', 'topics-3d', 'uns-topology'];
 
 const DESKTOP = { width: 1440, height: 900 };
 const PHONE = { width: 390, height: 844 };
@@ -1799,7 +1796,6 @@ async function main() {
         await settle(page, 300);
         const file = path.join(outDir, `${shot.name}.png`);
         await page.screenshot({ path: file });
-        if (!opts.out && SITE_COPIES.includes(shot.name)) fs.copyFileSync(file, path.join(SITE_ASSETS, `${shot.name}.png`));
         log(`wrote ${path.relative(root, file)}${errors.length ? ` (page errors: ${errors.join('; ')})` : ''}`);
       } catch (error) {
         failures.push(shot.name);

@@ -155,7 +155,9 @@ native/   Rust/napi hot-path benchmark; not built or used by the product
 docker/   Demo stack: app, mosquitto, OPC PLC simulator, traffic generator,
           simulated Modbus / S7 / EtherNet/IP devices (docker-compose.yml)
 docs/     contributor notes (docs/design/), known issues, release steps and the
-          wiki sources (docs/wiki/); site/ is the static landing page
+          wiki sources (docs/wiki/)
+site/     website generator: builds the landing page and the docs site from the
+          README, docs/ and the repository documents (npm run build -> site/dist)
 ```
 
 ## Deployment
@@ -1791,10 +1793,12 @@ link, and an in-place recolour on theme switch. WebGL runs on a software rendere
 EMQX 5 configured to authorize wildcard QoS 1 intake, InfluxDB 2, TimescaleDB, and a Timebase
 container; service-wait fails by name; container logs dumped on failure), `mcp` (lint and a load
 check), `e2e` (UI smoke and accessibility: builds the client, installs Chromium, `npm run e2e`, uploads the
-report) and `audit` (`npm audit --omit=dev --audit-level=high` for server, client and mcp).
+report), `site` (builds the website without deploying, so a docs change that breaks it fails
+before merge) and `audit` (`npm audit --omit=dev --audit-level=high` for server, client, mcp and site).
 Version tags (`v*`) additionally build and publish the `ghcr.io/zbest1000/manifold` image
-(`release.yml`); `pages.yml` publishes `site/`; `wiki.yml` mirrors `docs/wiki/` into the GitHub
-wiki.
+(`release.yml`); `pages.yml` builds the website from the repository and publishes it on every
+change to its inputs on `main` and after each release; `wiki.yml` mirrors `docs/wiki/` into the
+GitHub wiki.
 
 ## Performance notes
 

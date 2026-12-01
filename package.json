@@ -17,7 +17,11 @@
     "lint:server": "cd server && npm run lint",
     "lint:client": "cd client && npm run lint",
     "lint:mcp": "cd mcp && npm run lint",
-    "e2e": "cd client && npm run build && npm run e2e"
+    "e2e": "cd client && npm run build && npm run e2e",
+    "site:install": "cd site && npm ci",
+    "site:build": "cd site && npm run build",
+    "site:serve": "cd site && npm run serve",
+    "site:test": "cd site && npm test"
   },
   "devDependencies": {
     "concurrently": "^8.2.2"

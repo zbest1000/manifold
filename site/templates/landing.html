@@ -1,0 +1,115 @@
+  <main id="main">
+    <div class="hero">
+      <div class="wrap">
+        <p class="eyebrow"><span>Version {{version}}</span><span aria-hidden="true">·</span><span>{{license}} license</span><span aria-hidden="true">·</span><span>Self-hosted</span></p>
+        <h1>Manifold</h1>
+        <div class="lede">{{description}}</div>
+        <div class="cta">
+          <a class="btn primary" href="{{base}}docs/getting-started/">Get started</a>
+          <a class="btn" href="{{base}}docs/">Read the docs</a>
+          <a class="btn" href="{{repoUrl}}">Source on GitHub</a>
+        </div>
+        <ul class="facts">
+          {{facts}}
+        </ul>
+        {{heroShot}}
+      </div>
+    </div>
+
+    <section class="section" id="what-you-can-do" aria-labelledby="what-you-can-do-h">
+      <div class="wrap">
+        <div class="section-head">
+          <h2 id="what-you-can-do-h">What you can do with it</h2>
+        </div>
+        <div class="grid">
+          {{whatYouCanDo}}
+        </div>
+      </div>
+    </section>
+
+    <section class="section alt" id="screenshots" aria-labelledby="screenshots-h">
+      <div class="wrap">
+        <div class="section-head">
+          <h2 id="screenshots-h">Screenshots</h2>
+          <p>{{screenshotNote}}</p>
+        </div>
+        <div class="showcase">
+          {{showcase}}
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="how-it-works" aria-labelledby="how-it-works-h">
+      <div class="wrap">
+        <div class="section-head">
+          <h2 id="how-it-works-h">How it works</h2>
+        </div>
+        <div class="prose prose-block" style="margin-top:20px">
+          {{howItWorks}}
+        </div>
+      </div>
+    </section>
+
+    <section class="section alt" id="connects-to" aria-labelledby="connects-to-h">
+      <div class="wrap">
+        <div class="section-head">
+          <h2 id="connects-to-h">What it connects to</h2>
+          <p>What each connection does, whether it can write, and how far it has been tested.</p>
+        </div>
+        <div class="prose prose-block" style="margin-top:24px">
+          {{connectsTo}}
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="latest-release" aria-labelledby="latest-release-h">
+      <div class="wrap">
+        <div class="section-head">
+          <h2 id="latest-release-h">{{releaseHeading}}</h2>
+          <p>{{releaseIntro}}</p>
+        </div>
+        <div class="release prose">
+          <div class="release-body">
+            {{releaseHighlights}}
+          </div>
+          <div class="release-meta">
+            {{releaseLinks}}
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section alt" id="quick-start" aria-labelledby="quick-start-h">
+      <div class="wrap">
+        <div class="section-head">
+          <h2 id="quick-start-h">Quick start</h2>
+        </div>
+        <div class="prose prose-block quick-start" style="margin-top:8px">
+          {{quickStart}}
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="security" aria-labelledby="security-h">
+      <div class="wrap">
+        <div class="section-head">
+          <h2 id="security-h">Security</h2>
+          <p>Manifold can publish to brokers and scan networks, so its defaults are strict. <a href="{{base}}docs/security/">Security policy</a> · <a href="{{base}}docs/operations/">Operations</a></p>
+        </div>
+        <ul class="checks">
+          {{security}}
+        </ul>
+      </div>
+    </section>
+
+    <section class="section alt" id="mcp" aria-labelledby="mcp-h">
+      <div class="wrap">
+        <div class="section-head">
+          <h2 id="mcp-h">MCP server</h2>
+        </div>
+        <div class="prose prose-block" style="margin-top:16px; max-width:820px">
+          {{mcp}}
+        </div>
+      </div>
+    </section>
+  </main>

@@ -149,7 +149,7 @@ With a viewer token every control that would change something is disabled and sa
 
 ## How the screenshots are made
 
-The images in `docs/wiki/images/` (and the copies in `site/assets/`) are generated, not hand-made:
+The images in `docs/wiki/images/` are generated, not hand-made (the website uses the same files):
 
 ```bash
 cd client && npm run build && npm run docs:shots                # all of them

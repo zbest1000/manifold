@@ -60,3 +60,5 @@ Deep design documentation lives in the repository:
 ---
 
 > ✏️ These pages are generated from [`docs/wiki/`](https://github.com/zbest1000/manifold/tree/main/docs/wiki) in the repository and published by CI. **Edit there, not here** — direct wiki edits are overwritten by the next sync.
+>
+> The same pages, with the architecture, security policy, changelog and release notes, are on the website at [zbest1000.github.io/manifold/docs](https://zbest1000.github.io/manifold/docs/), with search; it is rebuilt from `main` on every change.

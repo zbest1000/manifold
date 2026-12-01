@@ -22,6 +22,13 @@ Pushing a `v*` tag triggers `.github/workflows/release.yml`, which:
 2. Creates a GitHub Release for the tag with generated notes and a link to
    [CHANGELOG.md](../CHANGELOG.md).
 
+The website updates itself: the tag push starts `.github/workflows/pages.yml`, which rebuilds the site from
+`main`, so the version (from `package.json`), the "What is new" section on the landing page (from the newest
+`docs/releases/vX.Y.Z.md`, its `## Highlights` section) and a page for the release notes appear without editing
+the site. Keep a `## Highlights` section in each release notes file; the site build fails without one. Merging the
+version bump and the release notes to `main` already rebuilds the site, so it may show the new version a little
+before the tag and the image exist.
+
 Release notes: if `docs/releases/<tag>.md` exists (for example `docs/releases/v1.1.0.md`), the
 workflow uses it as the release text; otherwise the release points at the changelog.
 
