@@ -18,7 +18,21 @@ What is still open in Manifold 1.1.0, checked against the code. Fixed defects ar
 - **The public test-broker presets** on the broker form (EMQX, HiveMQ, Mosquitto) were written from
   memory, not checked against the operators' current documentation.
 - **The release pipeline has never run.** `.github/workflows/release.yml` was never executed end to
-  end; the first `v1.1.0` tag is its first test ([RELEASING](RELEASING.md)).
+  end; the first `v1.1.0` tag is its first test ([RELEASING](RELEASING.md)). The release archives it
+  now attaches are built and checked by the same scripts that ran locally
+  (`scripts/package-release.mjs`, `scripts/verify-release-bundle.mjs`), but the upload to a GitHub
+  Release has not run.
+- **The service installers were not run on their target systems.** `service/windows/` was never run
+  on Windows and `service/macos/` never on macOS (both written and reviewed on Linux; no PowerShell
+  was available to check the scripts' syntax). `service/linux/manifold.service` passed
+  `systemd-analyze verify` and `systemd-analyze security`, and `install.sh` was checked with
+  shellcheck and its `--dry-run` mode, but neither ran under a real systemd. The Docker image
+  changes (tini, the `/ready` health check) and `service/docker/compose.yml` were not built or run
+  (no Docker daemon); the compose file was checked with `docker compose config` and the server was
+  run as an unprivileged user with a read-only app folder, as the container runs it.
+- **A power cut was not tested.** The crash test kills the process (SIGKILL); surviving a power cut
+  relies on the same fsync and directory fsync, and on a disk that does not acknowledge writes it
+  has only cached.
 - **Timebase details beyond writes are unconfirmed**: ordering of old samples, the shape of a Bad
   sample without a value, quality codes and batch limits (`server/services/historians.js`).
 
@@ -32,6 +46,14 @@ What is still open in Manifold 1.1.0, checked against the code. Fixed defects ar
 - **Idle topics are never evicted by default**, so a broker with an unbounded set of topic names
   eventually reaches the topic cap; set `MANIFOLD_TOPIC_IDLE_TTL_MS` ([Operations](wiki/Operations.md)).
 - **Not supported:** CoAP over DTLS (`coaps://`) and HTTP digest authentication.
+- **Historian points still in memory are lost on a hard kill or a power cut.** Store-and-forward
+  protects a point from the moment it is in the spill files on disk; before that it waits in memory
+  for the next flush (every 2 s, or up to 5,000 points per historian while a write to a slow
+  historian is in flight). A clean stop and a fatal-error exit write them to disk first; SIGKILL, an
+  OOM kill or a power cut lose them. In the kill test (a kill every 1 to 4 s) that was about 40% of
+  the points published, all of them points that had not reached the disk.
+- **Windows: stopping the scheduled task is a hard stop** (Windows has no SIGTERM), so the point above
+  applies to every stop; NSSM or WinSW give a graceful stop ([Operations](wiki/Operations.md#windows)).
 
 ## Open UI issues
 

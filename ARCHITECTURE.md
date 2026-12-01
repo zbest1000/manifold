@@ -21,6 +21,7 @@ Every diagram below is Mermaid source, drawn from the code (module names are rea
 | Processes and components | [System overview](#system-overview) |
 | The path of one value, PLC register to UNS topic to historian row | [The path of one value](#the-path-of-one-value) |
 | Deployment | [Deployment](#deployment) |
+| Process lifecycle: start-up checks, shutdown, crash policy, exit codes | [Process lifecycle](#process-lifecycle) |
 | Message hot path | [Message hot path](#message-hot-path) |
 | Pipelines and their loop guards | [Pipelines](#pipelines) |
 | Store-and-forward to historians | [Historians and store-and-forward](#historians-and-store-and-forward) |
@@ -203,6 +204,67 @@ binds `127.0.0.1`, which inside a container is unreachable, so the image needs
 `MANIFOLD_AUTH_TOKEN` (or `MANIFOLD_TOKENS`). Device targets on a plant LAN need
 `MANIFOLD_ALLOW_PRIVATE_TARGETS=1`. The demo stack (`docker-compose.yml`) is different: it builds
 `docker/app/Dockerfile`, seeds connections and adds a broker and simulators ([DOCKER.md](DOCKER.md)).
+
+Outside Docker the same server runs under systemd, launchd or a Windows scheduled task, from the
+release archive (`manifold-<version>.tar.gz` / `.zip`, built by `scripts/package-release.mjs`) or a
+checkout; the files are in `service/` and described in
+[Operations: running as a service](docs/wiki/Operations.md#running-as-a-service).
+
+## Process lifecycle
+
+`server/index.js` starts in this order: load `.env`; check the data directory (`prepareDataDir`,
+exit 5); take `<data>/manifold.lock` (`services/dataDirLock.js`, exit 6 while another live
+instance holds it, a stale lock is taken over); delete `*.tmp` files an interrupted write left
+behind; load the stores (`ProfileStore` exits 7 on a damaged `profiles.json` that no backup can
+replace); restore connections and start the engines and the driver supervisor; listen (exit 3 or 4
+on a listen error). `/ready` answers 200 from the moment the listener is up.
+`services/lifecycle.js` holds the exit codes and the one policy for signals and fatal errors:
+
+```mermaid
+stateDiagram-v2
+    [*] --> Starting: node index.js
+    Starting --> Exited5: data directory unusable
+    Starting --> Exited6: lock held by a live instance
+    Starting --> Exited7: profiles.json damaged, no valid backup
+    Starting --> Exited34: listen error (port in use, no permission)
+    Starting --> Ready: stores loaded, listening (/ready 200)
+    Ready --> Stopping: SIGTERM / SIGINT
+    Stopping --> Exited0: steps done within MANIFOLD_SHUTDOWN_TIMEOUT_MS
+    Stopping --> Exited2: timeout, or a second signal
+    Ready --> Crashing: uncaughtException / unhandledRejection
+    Crashing --> Exited1: flush (bounded by MANIFOLD_CRASH_FLUSH_MS)
+    Exited0 --> [*]
+    Exited1 --> [*]: the service manager starts a new process
+    Exited2 --> [*]
+    Exited34 --> [*]
+    Exited5 --> [*]
+    Exited6 --> [*]
+    Exited7 --> [*]
+```
+
+- **Stopping** (readiness 503, listener closed, sockets disconnected): history snapshot, alert
+  journal, pipelines and recordings, the outbox (a last delivery attempt of at most 3 s, then
+  `spillPending()` writes every queued point and the batch in flight to the spill files), engines,
+  driver hosts (shutdown message, SIGKILL after 3 s), Sparkplug, historian pools, audit log, MQTT,
+  OPC UA, a final synchronous configuration write. A step that hangs is named in the log.
+- **Crashing**: stop accepting, write the configuration synchronously, then `outbox.spillPending()`,
+  the alert journal, the recordings and a history snapshot, bounded, then exit 1. The process is not
+  kept running in an unknown state.
+- **Containment** keeps client-triggered errors away from both: `services/asyncRoutes.js` catches
+  the promise every Express handler returns and hands a rejection to the error handler (500), and
+  each Socket.IO event handler runs in a wrapper that answers a throw or a rejection with
+  `error-message` on that socket. MQTT message taps, driver IPC handlers and supervisor event
+  listeners were already wrapped.
+- **Acknowledged = on disk**: a middleware on mutating `/api` requests flushes the profile store
+  (fsynced) before the response leaves; a failed write turns the 2xx into a 503 `not-persisted`.
+- **Driver hosts** exit by themselves when the IPC channel to the main process closes, so a
+  SIGKILL of the main process leaves no orphan; under systemd, `KillMode=mixed` removes anything
+  left after the stop timeout.
+
+Durable files and their guarantees are listed in
+[Operations: what happens when it crashes](docs/wiki/Operations.md#what-happens-when-it-crashes-or-the-power-fails).
+Whole-file stores go through `services/durableFile.js` (temp file in the same folder, fsync, rename,
+directory fsync); append-only files terminate a torn last line before appending.
 
 ## Message hot path
 
@@ -1468,7 +1530,7 @@ Observed behavior that shapes the implementation:
 
 ## HTTP API
 
-Every route below is mounted under `/api` except `/health` and `/metrics`. Auth, roles and the
+Every route below is mounted under `/api` except `/health`, `/ready` and `/metrics`. Auth, roles and the
 viewer allowlist are described in [Security model](#security-model); a viewer may call every `GET`
 and the POSTs marked *viewer*. Regenerate this table with
 `grep -n "router\.\(get\|post\|put\|delete\)" server/routes/*.js` plus the routes declared in
@@ -1477,10 +1539,11 @@ and the POSTs marked *viewer*. Regenerate this table with
 | Method | Path | Description |
 | --- | --- | --- |
 | `GET` | `/health` | Liveness (open, no auth) |
+| `GET` | `/ready` | Readiness (open, no auth): 200 once the stores are loaded and the listener is up, 503 while starting or stopping |
 | `GET` | `/metrics` | Prometheus text; needs a bearer token when auth is on unless `MANIFOLD_METRICS_PUBLIC=1` |
 | `GET` | `/api/whoami` | `{ authEnabled, role, tokenName? }` for the current token |
 | `GET` | `/api/audit` | Recent audit events (`?limit=`, at most 500); admin only |
-| `GET` | `/api/system/status` | Overall status |
+| `GET` | `/api/system/status` | Overall status: storage (`degraded` when the configuration or the alert history cannot be written; `storage.profiles.recovered` after a restore from a backup), `notices`, `process` (version, pid, start time, data directory, readiness, event-loop lag) |
 | `POST` | `/api/system/discovery/start` | Start a network scan (`range`, `mqttPorts`, `opcuaPorts`, `i3xPorts`; device probes only with `includeDevices` or `modbusPorts` / `s7Ports` / `eipPorts`) |
 | `POST` | `/api/system/discovery/stop` | Stop the running scan |
 | `GET` | `/api/system/discovery/results` | Candidates found by the last scan |
@@ -1572,6 +1635,7 @@ and the POSTs marked *viewer*. Regenerate this table with
 | `POST` | `/api/devices` | Create a device (validated, egress-checked, applied live) |
 | `POST` | `/api/devices/bulk` | Create up to 200 devices all-or-nothing (every row validated first; per-row errors) |
 | `POST` | `/api/devices/test` | One-off connect with an unsaved config: identity and negotiated limits, or the error |
+| `POST` | `/api/devices/hosts/:hostId/resume` | Restart a driver host parked after a crash loop (404 unknown host, 409 not parked) |
 | `POST` | `/api/devices/validate-tags` | Validate and normalize tags for a protocol (*viewer*) |
 | `GET` | `/api/devices/profiles` | Device profiles with their instances |
 | `POST` | `/api/devices/profiles` | Create a profile |
@@ -1736,7 +1800,7 @@ authenticated REST API (and therefore the same audit log) as the UI.
 each file as a child and streams results over an IPC pipe whose framing corrupts intermittently
 on CI runners ("Unable to deserialize cloned data"; observed on Node 20 and 22, including at
 concurrency 1). Direct execution produces the same TAP output and exit semantics with no IPC.
-There are 92 test files; the main areas:
+There are 96 test files; the main areas:
 
 | Area | Files |
 | --- | --- |
@@ -1749,6 +1813,7 @@ There are 92 test files; the main areas:
 | Discovery | `discovery-scan`, `discovery-routes`, `discovery-udp`, `bacnet-discovery`, `coap-discovery`, `discovery-opcua-real` |
 | OPC UA | `opcuasec` (PKI, trust API), `opcua-reconnect`, `opcua-real`, `opcua-real-lifecycle` (a real node-opcua server: every security mode, trust, restarts), `bindings-opcua-real` |
 | Security and platform | `auth`, `authConfig`, `rbac` (viewer allowlist), `socket` (handshake and viewer refusal), `egress`, `platform` (audit, rate limits), `configExport`, `profileStore`, `profileDurability` (crash, corrupt file, backups), `http` |
+| Lifecycle and crash safety | `lifecycle` (the real server as a child process: SIGTERM/SIGINT, a hung shutdown step, a second signal, uncaughtException and unhandledRejection, a malformed socket packet and a rejecting route contained, listen and data-directory errors, the lock, a damaged configuration, readiness, a disk that refuses writes, event-loop lag), `crash-recovery` (SIGKILL at random moments under load, 25 times, then SIGTERM; `MANIFOLD_KILL_ITERATIONS`), `launcher` (`bin/manifold`), `driver-hosts-api`; the release archives are checked by `scripts/verify-release-bundle.mjs` in the CI `release-bundle` job |
 | Real services | `services-int` (EMQX, InfluxDB, TimescaleDB, Timebase; needs `INTEGRATION=1` and the containers, run by the CI `integration` job) |
 
 The simulators (`server/test/support/`: Modbus, S7, EtherNet/IP, BACnet/IP, SNMP, HTTP/JSON,

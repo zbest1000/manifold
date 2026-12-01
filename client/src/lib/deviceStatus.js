@@ -41,7 +41,7 @@ export function hostIssues(hosts, devices = []) {
     const MAX_NAMED = 5; // a host with 50 devices must not turn the banner into a wall of names
     const named = ids.slice(0, MAX_NAMED).map((d) => names.get(d) || d).join(', ');
     const who = ids.length ? ` Affects: ${named}${ids.length > MAX_NAMED ? ` and ${ids.length - MAX_NAMED} more` : ''}.` : '';
-    if (h.state === 'parked') out.push({ id, level: 'error', deviceIds: ids, text: `Driver host ${id} (${h.protocol}) is parked after ${h.restarts} restarts. Its devices are not polling until it is restarted.${who}` });
+    if (h.state === 'parked') out.push({ id, level: 'error', deviceIds: ids, text: `Driver host ${id} (${h.protocol}) is parked after ${h.restarts} restarts. Its devices are not polling until it is restarted (Restart, or save a device of this protocol).${who}` });
     else out.push({ id, level: 'warn', deviceIds: ids, text: `Driver host ${id} (${h.protocol}) is restarting (attempt ${h.restarts}).${who}` });
   }
   return out;

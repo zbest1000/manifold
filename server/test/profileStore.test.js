@@ -52,21 +52,42 @@ test('profiles file is owner-only (0600)', () => {
   assert.strictEqual(mode, 0o600);
 });
 
-test('corrupt file falls back to empty state without crashing', () => {
+// A damaged profiles.json with nothing to recover from used to load as an EMPTY configuration
+// (a plant's whole setup silently gone on the next save). It now refuses: the constructor throws,
+// the server exits with the message, and the damaged file stays in place so the next start refuses too.
+test('corrupt file with no backup is refused (throws), never replaced by an empty configuration', () => {
   const dir = tmpDir();
-  fs.writeFileSync(path.join(dir, 'profiles.json'), '{not json');
-  const a = new ProfileStore(dir);
-  assert.deepStrictEqual(a.brokers(), []);
+  const file = path.join(dir, 'profiles.json');
+  fs.writeFileSync(file, '{not json');
+  assert.throws(() => new ProfileStore(dir), (e) => e.name === 'ProfileStoreCorruptError' && /no valid backup/.test(e.message) && /move profiles\.json out/.test(e.message));
+  assert.strictEqual(fs.readFileSync(file, 'utf8'), '{not json', 'the damaged file is left in place');
+  // ...so a second start refuses again instead of seeing "no file" and starting empty.
+  assert.throws(() => new ProfileStore(dir), /no valid backup/);
+  fs.rmSync(dir, { recursive: true, force: true });
 });
 
-test('corrupt profiles file is backed up to .bak, not silently discarded', () => {
+test('corrupt profiles file is kept aside with a timestamp, not silently discarded', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'manifold-prof-bak-'));
   const file = path.join(dir, 'profiles.json');
   fs.writeFileSync(file, '{ this is not json');
-  const ProfileStore = require('../services/profileStore');
-  const store = new ProfileStore(dir);
-  assert.deepStrictEqual(store.listMqtt?.() ?? [], []);
-  assert.ok(fs.existsSync(`${file}.bak`), 'corrupt content must be preserved as .bak');
-  assert.strictEqual(fs.readFileSync(`${file}.bak`, 'utf8'), '{ this is not json');
+  let err;
+  try {
+    new ProfileStore(dir);
+  } catch (e) {
+    err = e;
+  }
+  assert.ok(err, 'refused');
+  const copies = fs.readdirSync(dir).filter((f) => /^profiles\.json\.corrupt-\d{4}-\d{2}-\d{2}T/.test(f));
+  assert.strictEqual(copies.length, 1, 'corrupt content must be preserved as profiles.json.corrupt-<timestamp>');
+  assert.strictEqual(fs.readFileSync(path.join(dir, copies[0]), 'utf8'), '{ this is not json');
+  assert.strictEqual(err.corruptCopy, path.join(dir, copies[0]));
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('a profiles.json that exists but cannot be read is refused, not treated as missing', () => {
+  // A directory in its place gives EISDIR on read, the same branch as EACCES (which root cannot see).
+  const dir = tmpDir();
+  fs.mkdirSync(path.join(dir, 'profiles.json'));
+  assert.throws(() => new ProfileStore(dir), /cannot be read/);
   fs.rmSync(dir, { recursive: true, force: true });
 });

@@ -40,15 +40,29 @@ COPY --from=client-build /build/client/dist /app/client/dist
 RUN mkdir -p /data && chown node:node /data
 VOLUME /data
 
-# Run as the unprivileged 'node' user shipped with the official image
+# tini as PID 1: forwards SIGTERM/SIGINT to Node and reaps zombie processes. Node itself handles
+# SIGTERM (graceful shutdown, exit 0) and starts and reaps its own driver processes, but as PID 1
+# it would not reap orphans re-parented to it. '-s' (subreaper) keeps it correct when Docker adds
+# its own init too (docker run --init, compose init: true).
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends tini \
+ && rm -rf /var/lib/apt/lists/*
+
+# Run as the unprivileged 'node' user shipped with the official image. The app files are owned by
+# root, so the app directory is read-only for the server: it writes only to /data (and works with
+# a read-only root file system, see service/docker/compose.yml).
 USER node
 
 # server/index.js: const PORT = process.env.PORT || 5000
 EXPOSE 5000
 
-# /health is registered outside the /api auth middleware, so it responds 200
-# without a bearer token even when MANIFOLD_AUTH_TOKEN is set.
-HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
-  CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||5000)+'/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+# /ready (readiness) is registered outside the /api auth middleware, so it answers without a token.
+# It is 200 once every store is loaded and the listener is up, and 503 while shutting down.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+  CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||5000)+'/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 
+# docker stop sends SIGTERM and waits 10 s by default; Manifold's own bound is
+# MANIFOLD_SHUTDOWN_TIMEOUT_MS (10 s). Give it more with docker stop -t 20 / stop_grace_period.
+STOPSIGNAL SIGTERM
+ENTRYPOINT ["/usr/bin/tini", "-s", "--"]
 CMD ["node", "index.js"]

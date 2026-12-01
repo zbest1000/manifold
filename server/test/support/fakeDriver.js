@@ -9,6 +9,7 @@
  *   crashAfterMs: n            process.exit(1) n ms after createDriver
  *   crashOnceFile: path        only crash if this file does not exist yet (creates it)
  *   hangAfterMs: n             block the event loop n ms after createDriver
+ *   leakAfterMs: n             start leaking memory n ms after createDriver, until out of memory
  *   throwOnCreate: true        createDriver throws (invalid config)
  *   intervalExecuteMs: n       delay inside execute
  *   hangConnect: true          connect() never settles
@@ -26,6 +27,14 @@ function createDriver(device) {
       else fs.writeFileSync(f.crashOnceFile, '1');
     }
     if (crash) setTimeout(() => process.exit(1), f.crashAfterMs);
+  }
+  if (f.leakAfterMs !== undefined) {
+    // Grow the heap without bound (retained 1 MiB arrays) until V8 gives up: "heap out of memory".
+    const hoard = [];
+    setTimeout(function grow() {
+      for (let i = 0; i < 8; i++) hoard.push(new Array(128 * 1024).fill(hoard.length));
+      setImmediate(grow);
+    }, f.leakAfterMs);
   }
   if (f.hangAfterMs !== undefined) {
     setTimeout(() => {

@@ -5,6 +5,7 @@ const fsp = require('fs/promises');
 const path = require('path');
 const historians = require('./historians');
 const { fetchWithTimeout } = require('./httpTimeout');
+const { fsyncDir, writeFileAtomic } = require('./durableFile');
 
 // A wedged historian must not stall the others for undici's multi-minute
 // default: every write has a hard deadline, and historians flush independently.
@@ -93,6 +94,8 @@ class HistorianOutbox {
     this.byRoute = new Map(); // pipeline routeId -> { delivered, rejected } (points tagged with `r` at enqueue)
     this.disk = new Map(); // historianId -> spill state
     this.sending = new Set(); // ids with a live batch in flight
+    this.liveBatch = new Map(); // id -> the live batch in flight (spilled by spillPending on shutdown/crash)
+    this.closing = false; // set by spillPending: no more sends, no more re-spills
     this.hold = new Map(); // id -> points that overflowed while a live batch was in flight
     this.inflight = new Map(); // id -> promise of the running flush
     this.timer = null;
@@ -241,6 +244,7 @@ class HistorianOutbox {
       await fh.close();
     }
     await fsp.rename(tmp, file);
+    await fsyncDir(this.dir); // the rename itself must survive a power cut
   }
 
   /** Delete fully consumed leading segments (and the cursor when nothing is left). Caller holds the lock. */
@@ -263,11 +267,13 @@ class HistorianOutbox {
   async _appendLines(id, st, text, count) {
     await fsp.mkdir(this.dir, { recursive: true, mode: 0o700 });
     let seg = st.segs[st.segs.length - 1];
+    let created = false;
     if (!seg || seg.key === '0' || seg.size >= this.segmentBytes) {
       const seq = Math.max(st.lastSeq + 1, Date.now());
       st.lastSeq = seq;
       seg = { name: `${safeId(id)}.${String(seq).padStart(13, '0')}.seg`, key: String(seq).padStart(13, '0'), size: 0 };
       st.segs.push(seg);
+      created = true;
     }
     const fh = await fsp.open(path.join(this.dir, seg.name), 'a', 0o600);
     try {
@@ -276,6 +282,7 @@ class HistorianOutbox {
     } finally {
       await fh.close();
     }
+    if (created) await fsyncDir(this.dir); // a new segment's directory entry must survive a power cut too
     seg.size += Buffer.byteLength(text);
     st.spillPoints += count;
     return count;
@@ -488,9 +495,7 @@ class HistorianOutbox {
           let cut = raw.indexOf(10, Math.max(0, keepFrom));
           cut = cut === -1 ? raw.length : cut + 1;
           const evicted = raw.subarray(0, cut).toString('utf8').split('\n').filter(Boolean).length;
-          const tmp = `${file}.tmp`;
-          await fsp.writeFile(tmp, raw.subarray(cut), { mode: 0o600 });
-          await fsp.rename(tmp, file);
+          await writeFileAtomic(file, raw.subarray(cut), { mode: 0o600 });
           st.dlBytes = raw.length - cut;
           s.deadLetterDropped += evicted;
         }
@@ -654,6 +659,7 @@ class HistorianOutbox {
     // Oldest first: drain the spill completely before any live point is sent.
     let backlogBlocked = false;
     for (;;) {
+      if (this.closing) return;
       const spill = await this._peekSpill(id, this.batchSize);
       if (!spill) break;
       const r = await this._send(conn, id, s, spill.points);
@@ -671,15 +677,19 @@ class HistorianOutbox {
       return;
     }
 
-    while (q.length) {
+    while (q.length && !this.closing) {
       const batch = q.splice(0, this.batchSize);
       this.sending.add(id);
+      this.liveBatch.set(id, batch);
       let r;
       try {
         r = await this._send(conn, id, s, batch);
       } finally {
         this.sending.delete(id);
+        this.liveBatch.delete(id);
       }
+      // spillPending() already put this batch (and the rest) on disk: re-spilling would duplicate it.
+      if (this.closing) return;
       const held = this.hold.get(id) || [];
       this.hold.delete(id);
       if (r.error) {
@@ -690,6 +700,27 @@ class HistorianOutbox {
       // Held overflow is OLDER than what is still queued: send it first.
       if (held.length) q.unshift(...held);
     }
+  }
+
+  /**
+   * Shutdown / crash: put every point still held in memory on disk, without any network I/O, so a
+   * restart delivers it. Per historian, in delivery order behind the existing spill: the live batch in
+   * flight (it may be accepted by the historian as well: at-least-once), held overflow, then the queue.
+   * After this the outbox sends nothing more. Resolves when the spill files are fsynced.
+   */
+  async spillPending() {
+    this.closing = true;
+    this.stop();
+    const ids = new Set([...this.queues.keys(), ...this.hold.keys(), ...this.liveBatch.keys()]);
+    const writes = [];
+    for (const id of ids) {
+      const points = [...(this.liveBatch.get(id) || []), ...(this.hold.get(id) || []), ...(this.queues.get(id) || [])];
+      this.hold.delete(id);
+      const q = this.queues.get(id);
+      if (q) q.length = 0;
+      if (points.length && this.profiles.getIn('historians', id)) writes.push(this._spill(id, points));
+    }
+    await Promise.all(writes);
   }
 
   /** Per pipeline route: points the historian accepted / rejected so far (since this process started). */

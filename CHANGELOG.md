@@ -14,8 +14,60 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   wiki page plus the architecture, security, changelog, known issues, releasing, design and release-notes documents
   as searchable docs pages with rendered diagrams. The build, also run in CI on pull requests, fails on broken
   links or anchors, missing README markers or images, Mermaid that does not parse, and oversized pages.
+- **Release archives for installing without Docker**: `manifold-<version>.tar.gz` (Linux, macOS) and
+  `manifold-<version>.zip` (Windows) with `SHA256SUMS`, built by `scripts/package-release.mjs` and attached to
+  every GitHub Release. Each holds the server with its production dependencies, the built UI, launchers, service
+  files, `manifold.env.example` and `INSTALL.txt`, and needs only Node.js 20.19 or newer. CI builds the archive on
+  every pull request, unpacks it outside the checkout, starts it, reads a device through it and stops it.
+- **Run as a service** (`service/`): a systemd unit and `install.sh` (install, upgrade, uninstall, dry run;
+  generates a token), a production `compose.yml`, a Windows scheduled task with a restarting supervisor
+  (`install.ps1`, not yet tested on Windows) and a launchd daemon (not yet tested on macOS).
+- `bin/manifold` and `bin\manifold.cmd`: check the Node.js version, load `manifold.env`, start the server;
+  `--version`, `--check` (data directory, lock, configuration, port, UI) and `--print-token-help`.
+- `GET /ready`: readiness for service managers and orchestrators (200 once the stores are loaded and the listener
+  is up, 503 while stopping); no token needed. The Docker image's health check uses it.
+- `POST /api/devices/hosts/:hostId/resume` and a **Restart** button on the Devices page restart a driver host
+  parked after a crash loop; parked hosts are listed on the Overview under Needs attention.
+- `/metrics`: `manifold_event_loop_lag_seconds` and `manifold_event_loop_slow_windows_total`, with a warning in the
+  log when the lag passes `MANIFOLD_EVENT_LOOP_WARN_MS` (1000 ms).
+- New settings: `MANIFOLD_SHUTDOWN_TIMEOUT_MS`, `MANIFOLD_CRASH_FLUSH_MS`, `MANIFOLD_EVENT_LOOP_WARN_MS`,
+  `MANIFOLD_DRIVER_MAX_HEAP_MB`, and for the launchers `MANIFOLD_ENV_FILE` and `MANIFOLD_NODE`.
 
 ### Changed
+
+- **Graceful shutdown in bounded time.** SIGTERM/SIGINT stop accepting, stop the engines and the driver processes,
+  write every store and exit 0 within `MANIFOLD_SHUTDOWN_TIMEOUT_MS` (10 s); a second signal or the timeout exits 2.
+  Historian points still in memory are written to the spill files instead of being dropped.
+- **One crash policy.** An uncaught exception or unhandled rejection is logged with its stack, durable state is
+  flushed (bounded) and the process exits 1 for the service manager to restart. Listen and start-up errors print
+  one line and exit with a distinct code (3 port in use, 4 cannot bind, 5 data directory, 6 locked, 7 damaged
+  configuration); the codes are in [Operations](docs/wiki/Operations.md#exit-codes).
+- **A damaged `profiles.json` is never replaced by an empty configuration.** It is kept as
+  `profiles.json.corrupt-<timestamp>` and the newest valid backup is restored (now also `profiles.json.bak`, the
+  previous version, rewritten on every save), reported in the log, in `GET /api/system/status` and on the
+  Overview. With no valid backup the server refuses to start (exit 7) instead of starting empty.
+- **A configuration change is on disk before it is acknowledged.** Mutating requests are answered after the
+  configuration is written and fsynced; when that write fails (disk full), the answer is 503 `not-persisted`
+  instead of 2xx.
+- **One Manifold per data directory**: a second instance on the same directory refuses to start (exit 6); a lock
+  left by a killed process is taken over automatically.
+- Every whole-file store (history snapshot, retained ledger, outbox cursor and dead letters) is replaced with
+  temp file, fsync, rename and directory fsync; recordings and the audit log start a new line after a torn one;
+  leftover temp files are removed at start.
+- Each device-driver process has a heap cap (`MANIFOLD_DRIVER_MAX_HEAP_MB`, 512 MiB), so a leaking driver is
+  restarted instead of exhausting the machine.
+- The Docker image runs `tini` as PID 1.
+- Without a token the start-up message says exactly how to create one and where to put it (the server still
+  answers on localhost only).
+- dotenv no longer prints a banner at every start.
+
+### Fixed
+
+- One `POST /api/historians` with the id `__proto__` ended the process: the route re-throws an unexpected error
+  after an `await`, and Express 4 dropped the rejected promise, so it became an unhandled rejection. A rejection in
+  any route now answers 500.
+- A Socket.IO event with `null` instead of an object (for example `subscribe-topic`) ended the process. Socket
+  handlers now answer a malformed packet with `error-message`.
 
 - Dependencies: `pg` 8.23.1, `zustand` 5.1.0, `react` and `react-dom` 19.3.1, `@playwright/test` 1.65.1, and the
   server's test tooling (`aedes` 1.2.0, `socket.io-client` 4.8.4, `node-opcua` and `node-opcua-client` 2.188.1);

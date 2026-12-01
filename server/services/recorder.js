@@ -5,6 +5,7 @@ const { messageQuality, messageTime } = require('./pipelineEngine');
 const { bucketSeries } = require('./historians');
 const path = require('path');
 const readline = require('readline');
+const { terminateTornLineSync } = require('./durableFile');
 const { matchParts, compiledView } = require('./mqttMatch');
 
 /**
@@ -223,9 +224,16 @@ class Recorder {
 
   stop() {
     this.manager.off('message', this.onMessage);
-    for (const [, stream] of this.streams) stream.end();
+    const ending = [];
+    for (const [, stream] of this.streams) ending.push(new Promise((resolve) => stream.end(resolve)));
     this.streams.clear();
     this.started = false;
+    return Promise.all(ending);
+  }
+
+  /** Stop and wait until every open recording file is written and closed (shutdown). */
+  async close() {
+    await this.stop();
   }
 
   filePath(id) {
@@ -261,6 +269,8 @@ class Recorder {
     let stream = this.streams.get(id);
     if (!stream) {
       fs.mkdirSync(this.dir, { recursive: true, mode: 0o700 });
+      // A crash mid-append can leave a torn last line (readers skip it); start the next record on its own line.
+      terminateTornLineSync(this.filePath(id));
       stream = fs.createWriteStream(this.filePath(id), { flags: 'a', mode: 0o600 });
       stream.on('error', (error) => {
         this._status(id).lastError = error.message;

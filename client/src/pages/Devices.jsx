@@ -108,6 +108,17 @@ export default function Devices() {
     [load]
   );
 
+  // A parked host stays down until someone restarts it (or saves a device of its protocol).
+  const resumeHost = async (hostId) => {
+    try {
+      await api.resumeDriverHost(hostId);
+      toast.success(`Restarting driver host ${hostId}`);
+      await load();
+    } catch (e) {
+      toast.error(`Could not restart driver host ${hostId}: ${e.message}`);
+    }
+  };
+
   const remove = async () => {
     const d = deleting;
     setDeleteError('');
@@ -217,7 +228,18 @@ export default function Devices() {
         />
 
         {issues.map((i) => (
-          <Banner key={i.id} variant={i.level === 'error' ? 'error' : 'warn'} title={i.level === 'error' ? 'A driver host is parked' : 'A driver host is restarting'}>
+          <Banner
+            key={i.id}
+            variant={i.level === 'error' ? 'error' : 'warn'}
+            title={i.level === 'error' ? 'A driver host is parked' : 'A driver host is restarting'}
+            action={
+              i.level === 'error' && !readOnly ? (
+                <Button size="sm" variant="secondary" onClick={() => resumeHost(i.id)} aria-label={`Restart driver host ${i.id}`}>
+                  <RefreshCw size={12} aria-hidden="true" /> Restart
+                </Button>
+              ) : null
+            }
+          >
             {i.text}
           </Banner>
         ))}

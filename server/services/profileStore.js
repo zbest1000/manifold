@@ -2,6 +2,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { writeFileAtomicSync } = require('./durableFile');
 
 // DataOps collections stored alongside connection profiles. Generic CRUD keeps
 // the store from growing three near-identical method triples per module.
@@ -36,6 +37,16 @@ class StaleRevisionError extends Error {
     this.name = 'StaleRevisionError';
     this.code = 'stale';
     this.current = current || null;
+  }
+}
+
+/** profiles.json is damaged or unreadable and nothing could be recovered: the server must not start. */
+class ProfileStoreCorruptError extends Error {
+  constructor(message, details = {}) {
+    super(message);
+    this.name = 'ProfileStoreCorruptError';
+    this.code = 'profiles-corrupt';
+    Object.assign(this, details);
   }
 }
 
@@ -85,11 +96,14 @@ function installExitHook() {
  *    shutdown; an 'exit' hook also does).
  *  - Each write is tmp file + fsync + rename + directory fsync, so a crash
  *    leaves either the old or the new complete file, never a zero-length one.
+ *  - `profiles.json.bak` is the previous good version, rewritten on every save.
  *  - Rotating backups `profiles.json.bak.1..N` (newest first). A new backup
  *    slot is cut at most every `backupIntervalMs` so a burst of edits cannot
  *    push every good copy out of the rotation.
- *  - On load, an unreadable/corrupt main file falls back to the newest valid
- *    backup (loudly) instead of starting empty.
+ *  - On load, a damaged main file is copied aside as
+ *    `profiles.json.corrupt-<timestamp>` and the newest valid backup is
+ *    restored (loudly). With no valid backup the constructor throws
+ *    ProfileStoreCorruptError: it never starts empty over a damaged file.
  *
  * Shape:
  *   { mqtt: { [id]: { config, admin? } }, opcua: { [id]: config },
@@ -118,6 +132,11 @@ class ProfileStore {
     return `${this.file}.bak.${i}`;
   }
 
+  /** The previous good version, rewritten on every successful save. */
+  get _lastGoodPath() {
+    return `${this.file}.bak`;
+  }
+
   /** Parse + shape-check a profiles file; throws if unusable. */
   static _parse(raw) {
     const parsed = JSON.parse(raw);
@@ -135,32 +154,60 @@ class ProfileStore {
     };
   }
 
+  /** Copy a damaged file aside as `<file>.corrupt-<timestamp>` (evidence for the operator). Returns the copy's path or null. */
+  _keepAside(raw) {
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+    const copy = `${this.file}.corrupt-${stamp}`;
+    try {
+      fs.writeFileSync(copy, raw, { mode: 0o600 });
+      return copy;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Load order: profiles.json, then profiles.json.bak (the previous good version), then the
+   * time-spaced profiles.json.bak.1..N. A damaged main file is never replaced by an empty
+   * configuration: it is copied aside with a timestamp and the newest valid backup is restored.
+   * When the main file is damaged and no backup is valid, the constructor throws
+   * ProfileStoreCorruptError and leaves every file where it is, so the next start refuses too
+   * (the server exits with a message instead of starting a plant with no configuration).
+   * A missing main file with no backups is a first start: empty configuration.
+   */
   _load() {
     let raw = null;
     let mainExists = true;
     try {
       raw = fs.readFileSync(this.file, 'utf8');
-    } catch {
+    } catch (error) {
+      // ENOENT / ENOTDIR: there is no such file (a missing directory is reported when writing).
+      if (error.code !== 'ENOENT' && error.code !== 'ENOTDIR') {
+        // Present but unreadable (permissions, I/O error): refusing is the only safe answer.
+        throw new ProfileStoreCorruptError(
+          `${this.file} exists but cannot be read (${error.code || error.message}). Fix its permissions ` +
+            '(it must be readable by the user Manifold runs as) and start again.',
+          { file: this.file }
+        );
+      }
       mainExists = false;
     }
+    let reason = null;
     if (mainExists) {
       try {
         this.data = ProfileStore._parse(raw);
         this.lastLoad = { source: 'main' };
         return;
-      } catch {
-        // fall through to the backups; keep the evidence first
-        try {
-          fs.writeFileSync(`${this.file}.bak`, raw, { mode: 0o600 });
-        } catch {
-          // best effort
-        }
+      } catch (error) {
+        reason = raw.length === 0 ? 'empty file' : error.message;
       }
     }
-    for (let i = 1; i <= this.backups; i++) {
+    const corruptCopy = mainExists ? this._keepAside(raw) : null;
+    const candidates = [this._lastGoodPath, ...Array.from({ length: this.backups }, (_, i) => this._backupPath(i + 1))];
+    for (const candidate of candidates) {
       let braw;
       try {
-        braw = fs.readFileSync(this._backupPath(i), 'utf8');
+        braw = fs.readFileSync(candidate, 'utf8');
       } catch {
         continue;
       }
@@ -169,16 +216,30 @@ class ProfileStore {
       } catch {
         continue;
       }
-      this.lastLoad = { source: `backup.${i}` };
+      const source = candidate === this._lastGoodPath ? 'backup' : `backup.${candidate.slice(candidate.lastIndexOf('.') + 1)}`;
+      this.lastLoad = {
+        source,
+        recovered: true,
+        from: candidate,
+        reason: mainExists ? `profiles.json was damaged (${reason})` : 'profiles.json was missing',
+        corruptCopy,
+        at: new Date().toISOString()
+      };
       console.error(
-        `profileStore: ${this.file} was ${mainExists ? 'corrupt (preserved as profiles.json.bak)' : 'missing'} — ` +
-          `RECOVERED from ${this._backupPath(i)}. Changes since that backup are lost; review your connections.`
+        `profileStore: ${this.file} was ${mainExists ? `damaged (${reason}); the damaged file is kept as ${corruptCopy || '(copy failed)'}` : 'missing'} — ` +
+          `RECOVERED from ${candidate}. Changes made after that copy was taken are lost; review your configuration.`
       );
       this._markDirty(); // rewrite a good main file
       return;
     }
     if (mainExists) {
-      console.error(`profileStore: ${this.file} is corrupt and no valid backup exists — backed up to ${this.file}.bak and starting clean`);
+      throw new ProfileStoreCorruptError(
+        `${this.file} is damaged (${reason}) and no valid backup exists (looked for profiles.json.bak and ` +
+          `profiles.json.bak.1..${this.backups}). Manifold will not start with an empty configuration over it. ` +
+          `A copy is kept as ${corruptCopy || '(copy failed)'}. Restore profiles.json from your own backup, or, to ` +
+          'start with an empty configuration on purpose, move profiles.json out of the data directory.',
+        { file: this.file, corruptCopy }
+      );
     }
   }
 
@@ -199,6 +260,11 @@ class ProfileStore {
     this._markDirty();
   }
 
+  /** True while a change is held in memory and not yet on disk. */
+  get dirty() {
+    return this._dirty;
+  }
+
   /** Write pending changes now, synchronously and durably. Safe to call any time. */
   flush() {
     if (this._timer) {
@@ -213,8 +279,8 @@ class ProfileStore {
       this.persistError = null;
     } catch (error) {
       this._dirty = true; // retry on the next save / exit
-      // Kept for GET /api/system/status: saves still answer 2xx (the change is live in memory),
-      // so the failure must be visible somewhere other than the server log.
+      // Kept for GET /api/system/status (and turned into a 503 for the request that made the
+      // change, see index.js): the change is live in memory but not on disk.
       this.persistError = { message: error.message, at: new Date().toISOString() };
       console.error('profileStore: failed to persist profiles:', error.message);
     }
@@ -222,30 +288,28 @@ class ProfileStore {
 
   _writeDurably(json) {
     fs.mkdirSync(this.dir, { recursive: true, mode: 0o700 });
-    const tmp = `${this.file}.tmp`;
-    try {
-      fs.unlinkSync(tmp);
-    } catch {
-      // none
-    }
-    const fd = fs.openSync(tmp, 'w', 0o600);
-    try {
-      fs.writeSync(fd, json);
-      fs.fsyncSync(fd);
-    } finally {
-      fs.closeSync(fd);
-    }
-    this._rotateBackups();
-    fs.renameSync(tmp, this.file);
-    try {
-      const dfd = fs.openSync(this.dir, 'r');
-      try {
-        fs.fsyncSync(dfd);
-      } finally {
-        fs.closeSync(dfd);
+    writeFileAtomicSync(this.file, json, {
+      mode: 0o600,
+      beforeRename: () => {
+        this._keepLastGood();
+        this._rotateBackups();
       }
+    });
+  }
+
+  /** Copy the current (valid) main file to profiles.json.bak, atomically, before it is replaced. */
+  _keepLastGood() {
+    let current;
+    try {
+      current = fs.readFileSync(this.file);
     } catch {
-      // directory fsync is unsupported on some platforms (Windows) — best effort
+      return; // first write
+    }
+    if (current.length < 2) return; // never let an empty file replace the last good copy
+    try {
+      writeFileAtomicSync(this._lastGoodPath, current, { mode: 0o600 });
+    } catch (error) {
+      console.error('profileStore: could not keep the previous version as profiles.json.bak:', error.message);
     }
   }
 
@@ -461,3 +525,4 @@ module.exports = ProfileStore;
 module.exports.COLLECTIONS = COLLECTIONS;
 module.exports.assertSafeId = assertSafeId;
 module.exports.StaleRevisionError = StaleRevisionError;
+module.exports.ProfileStoreCorruptError = ProfileStoreCorruptError;

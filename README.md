@@ -121,7 +121,18 @@ docker run -p 5000:5000 -v manifold-data:/data \
 
 `/data` holds the saved configuration, message history, historian spill files, the alert and audit logs and the OPC UA certificates. Keep it on a volume.
 
-To try everything without your own equipment, `docker compose up --build` starts Manifold with an MQTT broker, an OPC UA simulator, simulated Modbus, S7 and EtherNet/IP devices and a traffic generator, already connected. See [DOCKER.md](DOCKER.md).
+To try everything without your own equipment, `docker compose up --build` starts Manifold with an MQTT broker, an OPC UA simulator, simulated Modbus, S7 and EtherNet/IP devices and a traffic generator, already connected. See [DOCKER.md](DOCKER.md). For production with Docker Compose, use `service/docker/compose.yml`.
+
+### Release download, as a service
+
+Each release has `manifold-<version>.tar.gz` (Linux, macOS) and `manifold-<version>.zip` (Windows), which need only Node.js 20.19 or newer, and `SHA256SUMS`. On Linux with systemd:
+
+```bash
+tar -xzf manifold-1.1.0.tar.gz && cd manifold-1.1.0
+sudo ./service/linux/install.sh    # installs, starts at boot, prints the address and the access token
+```
+
+`INSTALL.txt` in the archive has the steps for Windows, macOS and Docker. Details, upgrades, backups and what happens on a crash or a power cut: [Operations: running as a service](docs/wiki/Operations.md#running-as-a-service).
 
 ### From source
 
@@ -190,7 +201,7 @@ Manifold is configured in the UI and stored in `<data dir>/profiles.json` (mode 
 | `MANIFOLD_HOST` | `127.0.0.1` (open) / `0.0.0.0` (auth on) | Bind address; set to `0.0.0.0` to expose an open instance (not advised) |
 | `MANIFOLD_ALLOWED_HOSTS` | _(none)_ | Open instance on loopback only: extra host names (comma-separated) the server answers to besides `localhost`, `127.x` and `::1`. Any other `Host` is refused with 421, so a DNS-rebinding web page cannot drive an unauthenticated instance |
 | `MANIFOLD_ALLOW_PRIVATE_TARGETS` | `0` | Set to `1` to let the Discovery scan, i3X/CESMII/broker-admin clients, alert webhooks and device drivers reach RFC1918/LAN targets (needed for Discovery, on-prem i3X/CESMII and PLCs on a plant network; safe only on a trusted network). Fail-closed by default; cloud-metadata link-local is **always** blocked, loopback is blocked except as below. The server warns at startup when this is on |
-| `MANIFOLD_DATA_DIR` | `server/data` (`/data` in the image) | Where profiles (and their backups), history, outbox spill and dead-letters, audit log, recordings and OPC UA PKI live |
+| `MANIFOLD_DATA_DIR` | `server/data` (`<release folder>/data` with `bin/manifold`, `/data` in the image) | Where profiles (and their backups), history, outbox spill and dead-letters, audit log, recordings and OPC UA PKI live. One Manifold per directory (a lock file enforces it) |
 
 <details>
 <summary>Every other variable the server reads</summary>
@@ -219,8 +230,14 @@ Manifold is configured in the UI and stored in `<data dir>/profiles.json` (mode 
 | `MANIFOLD_IOT_MAX_DEVICES` | `2000` | IoT-over-MQTT devices kept per broker |
 | `MANIFOLD_IOT_MAX_TAGS` | `50000` | IoT-over-MQTT tags kept per broker |
 | `MANIFOLD_RETAINED_LEDGER` | `<data dir>/binding-retained.json` | File that records the retained topics mappings own, so orphaned retained topics can be cleared after a restart or an edit made while the target broker was away |
+| `MANIFOLD_SHUTDOWN_TIMEOUT_MS` | `10000` | Longest a graceful shutdown (SIGTERM/SIGINT) may take; after it the server writes the configuration and exits 2 |
+| `MANIFOLD_CRASH_FLUSH_MS` | `3000` | After a fatal error, how long the server may spend writing queued data before it exits 1 |
+| `MANIFOLD_EVENT_LOOP_WARN_MS` | `1000` | Event-loop lag that logs a warning (at most once a minute); the lag is on `/metrics` as `manifold_event_loop_lag_seconds` |
+| `MANIFOLD_DRIVER_MAX_HEAP_MB` | `512` | Heap cap of each device-driver process (`0` = Node.js default): a leaking driver is restarted instead of exhausting the machine |
+| `MANIFOLD_ENV_FILE` | `<release folder>/manifold.env` | Read by `bin/manifold` / `bin\manifold.cmd` only: the settings file to load (`KEY=VALUE` lines; the environment wins) |
+| `MANIFOLD_NODE` | `node` on the `PATH` | Read by `bin/manifold` / `bin\manifold.cmd` only: the Node.js program to run |
 
-The two tables list every `MANIFOLD_*`, `PORT` and `CLIENT_URL` variable that `grep -rn "process.env" server/` finds outside tests (checked November 2026). Test-only variables: `INTEGRATION`, `INTEGRATION_EMQX_HOST`/`_PORT`/`_WS_PORT`, `INTEGRATION_INFLUX_URL`/`_TOKEN`/`_ORG`/`_BUCKET`, `INTEGRATION_TSDB_HOST`/`_PORT` and `INTEGRATION_TIMEBASE_URL` select the real-service integration test; `MANIFOLD_OPCUA_TEST_CERT_CACHE` caches the OPC UA test server's certificates; the Playwright suite uses `E2E_PORT` and `PW_CHROMIUM_PATH`. The MCP server reads `MANIFOLD_API_URL` and `MANIFOLD_AUTH_TOKEN`; the simulator tool reads `SIM_HOST`, `SIM_MODBUS_PORT`, `SIM_S7_PORT` and `SIM_EIP_PORT` (see [DOCKER.md](DOCKER.md#simulated-devices)).
+The two tables list every `MANIFOLD_*`, `PORT` and `CLIENT_URL` variable that `grep -rn "process.env" server/` finds outside tests (checked November 2026). Test-only variables: `INTEGRATION`, `INTEGRATION_EMQX_HOST`/`_PORT`/`_WS_PORT`, `INTEGRATION_INFLUX_URL`/`_TOKEN`/`_ORG`/`_BUCKET`, `INTEGRATION_TSDB_HOST`/`_PORT` and `INTEGRATION_TIMEBASE_URL` select the real-service integration test; `MANIFOLD_OPCUA_TEST_CERT_CACHE` caches the OPC UA test server's certificates; `MANIFOLD_KILL_ITERATIONS`, `MANIFOLD_KILL_SEED` and `MANIFOLD_KILL_VERBOSE` tune the kill test (`server/test/crash-recovery.test.js`); the Playwright suite uses `E2E_PORT` and `PW_CHROMIUM_PATH`. The MCP server reads `MANIFOLD_API_URL` and `MANIFOLD_AUTH_TOKEN`; the simulator tool reads `SIM_HOST`, `SIM_MODBUS_PORT`, `SIM_S7_PORT` and `SIM_EIP_PORT` (see [DOCKER.md](DOCKER.md#simulated-devices)).
 
 </details>
 

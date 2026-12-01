@@ -298,6 +298,8 @@ export const api = {
     request(`/api/devices/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(device) }),
   deleteDevice: (id) => request(`/api/devices/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   testDevice: (device) => request('/api/devices/test', { method: 'POST', body: JSON.stringify({ device }) }),
+  // Restart a driver host the supervisor parked after repeated crashes.
+  resumeDriverHost: (hostId) => request(`/api/devices/hosts/${encodeURIComponent(hostId)}/resume`, { method: 'POST' }),
   validateDeviceTags: (protocol, options, tags) =>
     request('/api/devices/validate-tags', { method: 'POST', body: JSON.stringify({ protocol, options, tags }) }),
   probeDevice: (id, body) =>

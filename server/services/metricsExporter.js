@@ -39,6 +39,16 @@ function render(services) {
   gauge('manifold_event_loop_delay_ms', 'Event loop delay percentiles');
   out += line('manifold_event_loop_delay_ms', { quantile: '0.5' }, loopDelay.percentile(50) / 1e6);
   out += line('manifold_event_loop_delay_ms', { quantile: '0.99' }, loopDelay.percentile(99) / 1e6);
+  // Windowed lag (services/eventLoopMonitor.js): the worst stall in the last few seconds, which the
+  // cumulative percentiles above smooth away. A warning is logged when it passes MANIFOLD_EVENT_LOOP_WARN_MS.
+  const lag = services.eventLoop?.getStats();
+  if (lag) {
+    gauge('manifold_event_loop_lag_seconds', 'Event loop lag over the last window (max and mean)');
+    out += line('manifold_event_loop_lag_seconds', { stat: 'max' }, lag.lastMaxMs / 1000);
+    out += line('manifold_event_loop_lag_seconds', { stat: 'mean' }, lag.lastMeanMs / 1000);
+    counter('manifold_event_loop_slow_windows_total', 'Windows whose event loop lag passed the warning threshold');
+    out += line('manifold_event_loop_slow_windows_total', null, lag.highWindows);
+  }
   // CPU: cumulative process CPU time as a counter; rate() turns it into
   // utilisation (1.0 = one full core). Host load, CPU count and memory give the
   // view of the machine (or container) the process runs on.

@@ -1,0 +1,60 @@
+MANIFOLD - INSTALLING FROM THIS FOLDER
+======================================
+
+You need Node.js 20.19 or newer (the LTS version from https://nodejs.org). Nothing else.
+Step-by-step guide with pictures: https://zbest1000.github.io/manifold/docs/operations/
+(section "Running as a service").
+
+Check the download first (optional): compare the SHA-256 of the archive with SHA256SUMS
+  Linux:   sha256sum -c SHA256SUMS --ignore-missing
+  macOS:   shasum -a 256 -c SHA256SUMS --ignore-missing
+  Windows: Get-FileHash .\manifold-<version>.zip -Algorithm SHA256   (compare by eye)
+
+
+LINUX (systemd) - runs at boot, restarts by itself
+---------------------------------------------------
+  tar -xzf manifold-<version>.tar.gz
+  cd manifold-<version>
+  sudo ./service/linux/install.sh
+
+  The script prints the address and the access token (shown once; it is stored in
+  /etc/manifold/manifold.env). Status: systemctl status manifold. Log: journalctl -u manifold -f
+  Upgrade: unpack the new version, then  sudo ./service/linux/install.sh --upgrade
+  Remove:  sudo ./service/linux/install.sh --uninstall   (keeps settings and data)
+
+
+WINDOWS - runs at boot, restarts by itself (not yet tested on Windows)
+----------------------------------------------------------------------
+  1. Unzip manifold-<version>.zip (right-click, Extract All).
+  2. Open PowerShell with "Run as administrator", go to the unzipped folder, then:
+       Set-ExecutionPolicy -Scope Process Bypass
+       .\service\windows\install.ps1
+  The script prints the address and the access token (stored in C:\ProgramData\Manifold\manifold.env).
+  Upgrade: run install.ps1 from the new version's folder. Remove: service\windows\uninstall.ps1
+
+
+macOS (launchd) - runs at boot, restarts by itself (not yet tested on macOS)
+-----------------------------------------------------------------------------
+  tar -xzf manifold-<version>.tar.gz
+  cd manifold-<version>
+  sudo ./service/macos/install.sh
+
+
+DOCKER
+------
+  cd manifold-<version>/service/docker
+  cp .env.example .env        then put a token after MANIFOLD_AUTH_TOKEN= in .env
+  docker compose up -d
+
+
+JUST TRY IT (no service, stops when you close the window)
+----------------------------------------------------------
+  Linux/macOS:  ./bin/manifold
+  Windows:      bin\manifold.cmd
+  Then open http://localhost:5000 on this machine. Without a token it answers on this machine only;
+  bin/manifold --print-token-help explains how to open it to the network.
+  bin/manifold --check checks the settings, the data folder and the port without starting.
+
+
+Settings: manifold.env.example lists every common setting with an explanation.
+Help and documentation: https://zbest1000.github.io/manifold/

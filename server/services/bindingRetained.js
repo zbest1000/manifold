@@ -2,6 +2,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { writeFileAtomicSync } = require('./durableFile');
 
 /**
  * Retained-topic ledger: the retained topics mappings published (or own by configuration) and
@@ -129,17 +130,9 @@ class RetainedLedger {
     const brokers = {};
     for (const [brokerId, m] of this.brokers) brokers[brokerId] = Object.fromEntries(m);
     const body = JSON.stringify({ version: VERSION, savedAt: Date.now(), brokers });
-    const tmp = `${this.file}.tmp`;
     try {
       fs.mkdirSync(path.dirname(this.file), { recursive: true });
-      const fd = fs.openSync(tmp, 'w', 0o600);
-      try {
-        fs.writeSync(fd, body);
-        fs.fsyncSync(fd);
-      } finally {
-        fs.closeSync(fd);
-      }
-      fs.renameSync(tmp, this.file);
+      writeFileAtomicSync(this.file, body, { mode: 0o600 }); // temp + fsync + rename + directory fsync
       this.dirty = false;
     } catch (error) {
       console.warn(`retained ledger: could not write ${this.file}: ${error.message}`);

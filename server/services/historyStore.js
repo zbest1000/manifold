@@ -2,6 +2,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { writeFileAtomic, writeFileAtomicSync } = require('./durableFile');
 
 /**
  * Message-history persistence: the per-broker "recent messages" rings survive a
@@ -53,17 +54,16 @@ class HistoryStore {
       if (ring.length) out[brokerId] = ring.slice(-MAX_PER_BROKER);
     }
     const body = JSON.stringify({ savedAt: new Date().toISOString(), brokers: out });
-    const tmp = `${this.file}.tmp`;
     try {
       fs.mkdirSync(this.dir, { recursive: true, mode: 0o700 });
     } catch (error) {
       console.warn(`historyStore: snapshot failed: ${error.message}`);
       return false;
     }
+    // Atomic replace (temp + fsync + rename + directory fsync): a crash leaves the old or the new snapshot.
     if (sync) {
       try {
-        fs.writeFileSync(tmp, body, { mode: 0o600 });
-        fs.renameSync(tmp, this.file);
+        writeFileAtomicSync(this.file, body, { mode: 0o600 });
         return true;
       } catch (error) {
         console.warn(`historyStore: snapshot failed: ${error.message}`);
@@ -71,9 +71,7 @@ class HistoryStore {
       }
     }
     this.writing = true;
-    fs.promises
-      .writeFile(tmp, body, { mode: 0o600 })
-      .then(() => fs.promises.rename(tmp, this.file))
+    writeFileAtomic(this.file, body, { mode: 0o600 })
       .catch((error) => console.warn(`historyStore: snapshot failed: ${error.message}`))
       .finally(() => {
         this.writing = false;

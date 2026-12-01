@@ -1,4 +1,5 @@
 const express = require('express');
+const path = require('path');
 const router = express.Router();
 const { redactSecrets, isSecretKey } = require('../services/secrets');
 const { COLLECTIONS } = require('../services/profileStore');
@@ -11,12 +12,40 @@ router.get('/status', (req, res) => {
   const storage = {
     // Saved configuration that could not be written (data directory unwritable or full): the
     // running state is not on disk and is lost on restart until this clears.
-    profiles: profiles?.persistError ? { ok: false, error: profiles.persistError.message, since: profiles.persistError.at } : { ok: true },
+    profiles: {
+      ...(profiles?.persistError ? { ok: false, error: profiles.persistError.message, since: profiles.persistError.at } : { ok: true }),
+      // Set when profiles.json was damaged or missing at start-up and a backup was restored.
+      ...(profiles?.lastLoad?.recovered
+        ? { recovered: { from: path.basename(profiles.lastLoad.from), reason: profiles.lastLoad.reason, corruptCopy: profiles.lastLoad.corruptCopy ? path.basename(profiles.lastLoad.corruptCopy) : null, at: profiles.lastLoad.at } }
+        : {})
+    },
     alertJournal: journal ? { ok: !journal.stats.writeErrors, writeErrors: journal.stats.writeErrors, lastError: journal.stats.lastError || null } : null
   };
+  const notices = [];
+  if (storage.profiles.recovered) {
+    notices.push(`At start-up ${storage.profiles.recovered.reason}; the configuration was restored from ${storage.profiles.recovered.from}. Changes made after that copy are lost: review the configuration.`);
+  }
+  const runtime = req.app.locals.runtime;
+  if (runtime?.lock?.tookOver) notices.push(`A stale data-directory lock was taken over at start-up (${runtime.lock.tookOver}): the previous run did not shut down cleanly.`);
+  const lag = req.app.locals.services.eventLoop?.getStats();
   res.json({
     status: storage.profiles.ok && (storage.alertJournal?.ok ?? true) ? 'ok' : 'degraded',
     storage,
+    notices,
+    ...(runtime
+      ? {
+          process: {
+            version: runtime.version,
+            pid: process.pid,
+            startedAt: runtime.startedAt,
+            uptimeSeconds: Math.round(process.uptime()),
+            ready: Boolean(runtime.ready),
+            dataDir: runtime.dataDir,
+            ...(lag ? { eventLoopLagMs: { last: Math.round(lag.lastMaxMs), peak: Math.round(lag.peakMs), slowWindows: lag.highWindows } } : {}),
+            ...(runtime.socketErrors ? { socketErrors: runtime.socketErrors } : {})
+          }
+        }
+      : {}),
     timestamp: new Date().toISOString(),
     mqtt: {
       connections: mqttManager.getConnections().length,

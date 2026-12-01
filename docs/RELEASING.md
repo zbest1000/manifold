@@ -19,8 +19,63 @@ Pushing a `v*` tag triggers `.github/workflows/release.yml`, which:
 1. Builds the root `Dockerfile` (client bundled into the server image) and
    pushes `ghcr.io/<owner>/manifold` tagged `<version>`, `<major>.<minor>`,
    and `latest` (linux/amd64).
-2. Creates a GitHub Release for the tag with generated notes and a link to
-   [CHANGELOG.md](../CHANGELOG.md).
+2. Builds the release archives with `scripts/package-release.mjs`, checks them
+   with `scripts/verify-release-bundle.mjs` (below), and creates a GitHub
+   Release for the tag with generated notes, a link to
+   [CHANGELOG.md](../CHANGELOG.md) and three files attached:
+   `manifold-<version>.tar.gz`, `manifold-<version>.zip` and `SHA256SUMS`.
+
+## Release archives
+
+For people without Docker. Each archive holds one folder, `manifold-<version>/`, that needs only
+Node.js 20.19 or newer on the target machine:
+
+```text
+manifold-<version>/
+  server/                 the server, with its production node_modules (no native addons)
+  client/dist/            the built web UI
+  bin/manifold            launcher for Linux and macOS (bin/manifold.cmd for Windows)
+  service/linux/          manifold.service, install.sh
+  service/docker/         compose.yml, .env.example
+  service/windows/        install.ps1, uninstall.ps1, run-manifold.ps1
+  service/macos/          com.manifold.server.plist, install.sh
+  manifold.env.example    every common setting, token empty
+  INSTALL.txt             the shortest instructions per platform
+  LICENSE  CHANGELOG.md  VERSION
+```
+
+The `.tar.gz` (Linux, macOS) and the `.zip` (Windows) have the same content; in both, the Windows
+scripts have CRLF line endings and the shell scripts LF. The production dependency tree
+(`server/package-lock.json` without dev dependencies: 294 packages) has no install scripts and no
+native binaries, so one archive serves every OS and CPU; the build fails if a `.node` file or a
+`binding.gyp` ever appears in it. At 1.1.0 the `.tar.gz` is about 9 MB and the `.zip` about 12 MB
+(43 MB unpacked, 38 MB of it `server/node_modules`).
+
+Build them locally exactly as CI does (needs Node.js, npm, GNU tar and zip; network for `npm ci`):
+
+```bash
+node scripts/package-release.mjs --out dist/release          # builds the client, then the archives
+node scripts/verify-release-bundle.mjs dist/release           # unpack, start, check, stop
+```
+
+`package-release.mjs` refuses to build when the four `package.json` versions or the image tag in
+`service/docker/compose.yml` disagree, so bump that tag with the version. `verify-release-bundle.mjs`
+checks `SHA256SUMS`, unpacks both archives outside the checkout, compares them, then starts the
+unpacked server with `bin/manifold` on a temp data directory with the app folder not writable
+(as `nobody` when run as root), checks `/health`, `/ready`, the UI and one asset, adds a Modbus
+device against a simulator and reads a value through the driver process, and stops it with
+SIGTERM (exit 0, driver process gone, lock removed). CI runs both on every pull request (the
+`release-bundle` job, no upload), so a broken archive fails before a tag.
+
+### Checking a download
+
+`SHA256SUMS` holds one line per archive. In the folder with the downloads:
+
+| OS | Command |
+|---|---|
+| Linux | `sha256sum -c SHA256SUMS --ignore-missing` (prints `OK` per file) |
+| macOS | `shasum -a 256 -c SHA256SUMS --ignore-missing` |
+| Windows (PowerShell) | `(Get-FileHash .\manifold-<version>.zip -Algorithm SHA256).Hash` and compare with the line in `SHA256SUMS` (case does not matter) |
 
 The website updates itself: the tag push starts `.github/workflows/pages.yml`, which rebuilds the site from
 `main`, so the version (from `package.json`), the "What is new" section on the landing page (from the newest
@@ -33,7 +88,8 @@ Release notes: if `docs/releases/<tag>.md` exists (for example `docs/releases/v1
 workflow uses it as the release text; otherwise the release points at the changelog.
 
 Before tagging: bump the `version` field in `package.json`,
-`server/package.json`, `client/package.json`, and `mcp/package.json`, add a
+`server/package.json`, `client/package.json`, and `mcp/package.json`, the image
+tag in `service/docker/compose.yml` (the archive build checks it), add a
 CHANGELOG entry, and merge that to `main` first. (For v1.1.0 this is done:
 every `package.json` and the root entries of each `package-lock.json`, the MCP
 server's reported version in `mcp/index.js`, and the `[1.1.0]` CHANGELOG section.)
@@ -83,7 +139,14 @@ the server against **real** EMQX, InfluxDB, TimescaleDB and Timebase
   fails, start with the `npm ci` steps and the `/app/server` +
   `/app/client/dist` layout. After the image is pushed, run it with a token
   (`-e MANIFOLD_AUTH_TOKEN=...`): without one the server binds loopback inside
-  the container and the published port reaches nothing.
+  the container and the published port reaches nothing. The image now installs
+  `tini` with `apt-get` and checks health on `/ready`; neither has been built.
+  The release archives were built and verified locally with the same two
+  scripts the workflow runs; attaching them to a release has not run.
+- **The service installers on their target systems**: `service/windows/` on
+  Windows, `service/macos/` on macOS, `service/linux/install.sh` under a real
+  systemd, and `service/docker/compose.yml` with a Docker daemon
+  ([KNOWN-ISSUES](KNOWN-ISSUES.md)).
 - **Device drivers and IoT conventions on real hardware.** None has been run
   against a real device; every driver except Modbus TCP is experimental. See
   [Verifying on real hardware](wiki/Verifying-on-Real-Hardware.md).

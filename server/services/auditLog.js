@@ -3,6 +3,7 @@
 const fs = require('fs');
 const path = require('path');
 const { isSecretKey, stripUrlCredentials } = require('./secrets');
+const { terminateTornLineSync } = require('./durableFile');
 
 /**
  * Audit log — who did what to the control plane, and when.
@@ -56,6 +57,7 @@ class AuditLog {
 
   _open() {
     fs.mkdirSync(this.dir, { recursive: true, mode: 0o700 });
+    terminateTornLineSync(this.file); // a crash mid-write left a torn last line: start on a fresh one
     try {
       this.size = fs.statSync(this.file).size;
     } catch {
