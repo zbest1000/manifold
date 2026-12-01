@@ -347,7 +347,11 @@ async function maxLagDuring(fn) {
 }
 
 test('a leaking driver dies of heap exhaustion in its own process (heap cap), is restarted with backoff, then parked; the main process stays responsive', async () => {
-  const { sup, ev } = make({ maxHeapMb: 48, crashLoop: { max: 2, windowMs: 60000 }, backoff: { initialMs: 50, maxMs: 100 } });
+  // The heartbeat is slower than in the other tests on purpose. A process at its heap limit spends its
+  // last few hundred milliseconds in garbage collection and writing the out-of-memory report; with the
+  // 100 ms test heartbeat the supervisor's hang detection can fire first on a slow machine, and this test
+  // is about the heap cap, not about hang detection (which has its own test).
+  const { sup, ev } = make({ maxHeapMb: 48, heartbeatMs: 2000, crashLoop: { max: 2, windowMs: 60000 }, backoff: { initialMs: 50, maxMs: 100 } });
   try {
     const lag = await maxLagDuring(async () => {
       sup.setDevices([dev('leaky', { leakAfterMs: 20 })]);
