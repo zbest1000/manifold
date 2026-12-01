@@ -18,7 +18,7 @@
     "mqtt": "^5.16.1",
     "node-opcua-client": "^2.188.1",
     "pg": "^8.23.1",
-    "protobufjs": "^8.7.1",
+    "protobufjs": "^8.8.1",
     "socket.io": "^4.8.3",
     "undici": "^6.27.0"
   },
