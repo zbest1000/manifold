@@ -495,7 +495,7 @@ The unit: `Restart=always` with `RestartSec=2` growing to 60 s while it keeps fa
 and use a fixed 2 s) and `StartLimitIntervalSec=0`, so it never gives up for good. `KillMode=mixed`:
 SIGTERM goes to Manifold only, which stops its driver processes and flushes its files; whatever is
 left after `TimeoutStopSec=20` gets SIGKILL. Hardening: `NoNewPrivileges`, an empty
-`CapabilityBoundSet` (Modbus 502 and S7 102 are outbound connections, BACnet/SNMP/CoAP use
+`CapabilityBoundingSet` (Modbus 502 and S7 102 are outbound connections, BACnet/SNMP/CoAP use
 ephemeral UDP ports: no capability is needed), `ProtectSystem=strict` with
 `ReadWritePaths=/var/lib/manifold`, `ProtectHome`, `PrivateTmp`, `PrivateDevices`, kernel and
 cgroup protection, `RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK` (netlink lists the

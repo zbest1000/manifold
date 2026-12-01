@@ -68,7 +68,7 @@ LimitNOFILE=65536
 # ports and the ephemeral UDP ports of BACnet/SNMP/CoAP discovery need no capability, so it runs
 # with none. It needs no device files, no kernel tuning and nothing in /home.
 NoNewPrivileges=yes
-CapabilityBoundSet=
+CapabilityBoundingSet=
 AmbientCapabilities=
 ProtectSystem=strict
 ReadWritePaths=/var/lib/manifold

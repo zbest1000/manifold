@@ -229,10 +229,9 @@ jobs:
       - name: Check the service files
         run: |
           systemd-analyze verify service/linux/manifold.service 2>&1 | tee "$RUNNER_TEMP/verify.txt" || true
-          # The app is not installed on the runner, so ExecStart cannot exist. Some systemd-analyze builds
-          # (seen with 255.4 in a container) do not know CapabilityBoundSet; systemd itself does. Anything
-          # else is an error.
-          if grep -v -e 'is not executable: No such file or directory' -e "Unknown key name 'CapabilityBoundSet'" "$RUNNER_TEMP/verify.txt" | grep -q .; then exit 1; fi
+          # The app is not installed on the runner, so ExecStart cannot exist; that is the only message
+          # about our unit that is allowed. Messages about the runner's own unit files are not ours.
+          if grep -e 'manifold\.service' "$RUNNER_TEMP/verify.txt" | grep -v -e 'is not executable: No such file or directory' | grep -q .; then exit 1; fi
           shellcheck bin/manifold service/linux/install.sh service/macos/install.sh
           bash service/linux/install.sh --dry-run > /dev/null
           python3 -c "import plistlib,sys; plistlib.load(open('service/macos/com.manifold.server.plist','rb'))"

@@ -183,7 +183,7 @@ instance beyond your own machine:
 - **Run it as a service account, not as root.** The installers in `service/` do: on Linux the
   system user `manifold` with no login shell, the app in `/opt/manifold` owned by root (read-only
   to the service), data in `/var/lib/manifold` (0700), the token in `/etc/manifold/manifold.env`
-  (0600, root; systemd reads it); the unit has no capabilities at all (`CapabilityBoundSet=`, so it
+  (0600, root; systemd reads it); the unit has no capabilities at all (`CapabilityBoundingSet=`, so it
   cannot bind a port below 1024: keep 5000 behind a proxy), `NoNewPrivileges`,
   `ProtectSystem=strict` with only the data directory writable, `ProtectHome`, `PrivateTmp`,
   `PrivateDevices`, and only IPv4, IPv6, Unix and netlink sockets. On Windows the task runs as
