@@ -1,0 +1,104 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="ig" width="600" height="640" viewBox="0 0 600 640" role="img" aria-labelledby="t d">
+<title id="t">Which way should I install</title>
+<desc id="d">A decision picture. Question: which computer will run Manifold? A Linux PC or VM that stays on: route A, Linux service, starts at boot. A Windows PC that stays on: route B, Windows task, not yet tested on a real Windows machine. A Mac that stays on: route C, macOS service, not yet tested on a real Mac. Docker is already installed: route D, Docker Compose, no Node.js needed. Just a first look on my own laptop: route E, try it now, it stops when you close the window.</desc>
+<style>
+/* One style block, identical in every install-guide figure. Colours are the application's tokens
+   (client/src/index.css): light by default, dark when the viewer prefers dark. */
+.ig{--bg:#ffffff;--soft:#f0f0f2;--line:#cdcdd2;--ink:#17171a;--mut:#55555c;--acc:#00747d;--accs:#dcf0f1;--onacc:#ffffff;--good:#137a48;--goods:#def3e7;--warn:#975a00;--warns:#f8ecd6;--bad:#c4282e;--bads:#fbe4e4;font-family:system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif}
+@media (prefers-color-scheme:dark){.ig{--bg:#161617;--soft:#232326;--line:#3a3a3e;--ink:#ececee;--mut:#a3a3a9;--acc:#2cc5cf;--accs:#12383b;--onacc:#04191b;--good:#3fc184;--goods:#143526;--warn:#e3a33a;--warns:#3a2c12;--bad:#f06a63;--bads:#3d1c1a}}
+.ig .bg{fill:var(--bg);stroke:var(--line);stroke-width:1.5}
+.ig .s{fill:none;stroke:var(--ink);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+.ig .s2{fill:none;stroke:var(--ink);stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.ig .s4{fill:none;stroke:var(--ink);stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
+.ig .f-bg{fill:var(--bg)}
+.ig .f-soft{fill:var(--soft)}
+.ig .f-ink{fill:var(--ink)}
+.ig .f-mut{fill:var(--mut)}
+.ig .f-acc{fill:var(--acc)}
+.ig .f-accs{fill:var(--accs)}
+.ig .f-good{fill:var(--good)}
+.ig .f-goods{fill:var(--goods)}
+.ig .f-warn{fill:var(--warn)}
+.ig .f-warns{fill:var(--warns)}
+.ig .f-bad{fill:var(--bad)}
+.ig .f-bads{fill:var(--bads)}
+.ig .c-acc{stroke:var(--acc)}
+.ig .c-mut{stroke:var(--mut)}
+.ig .c-line{stroke:var(--line)}
+.ig .c-good{stroke:var(--good)}
+.ig .c-warn{stroke:var(--warn)}
+.ig .c-bad{stroke:var(--bad)}
+.ig .c-on{stroke:var(--onacc)}
+.ig .c-none{stroke:none}
+.ig .dash{stroke-dasharray:2 9}
+.ig text{fill:var(--ink);font-size:18px}
+.ig .b{font-weight:700}
+.ig .sm{font-size:16px}
+.ig .lg{font-size:22px}
+.ig .m{fill:var(--mut)}
+.ig .a{fill:var(--acc)}
+.ig .g{fill:var(--good)}
+.ig .w{fill:var(--warn)}
+.ig .r{fill:var(--bad)}
+.ig .on{fill:var(--onacc)}
+.ig .k{fill:var(--bg)}
+.ig .mono{font-family:ui-monospace,'SF Mono',Menlo,Consolas,'Liberation Mono',monospace}
+.ig .mid{text-anchor:middle}
+.ig .end{text-anchor:end}
+</style>
+<rect class="bg" x="1" y="1" width="598" height="638" rx="18"/>
+<rect class="f-acc" x="30" y="28" width="540" height="52" rx="26"/>
+<text class="b on mid" x="300" y="60.500">Which computer will run Manifold?</text>
+
+<path class="s c-line" d="M56 80V558M56 134H80M56 240H80M56 346H80M56 452H80M56 558H80"/>
+
+<!-- A -->
+<rect class="s f-soft" x="84" y="96" width="186" height="76" rx="14"/>
+<text class="sm b" x="100" y="128">A Linux PC or VM</text>
+<text class="sm m" x="100" y="150">that stays on</text>
+<path class="s c-acc" d="M276 134H302M295 127L302 134L295 141"/>
+<rect class="s c-acc f-accs" x="308" y="96" width="262" height="76" rx="14"/>
+<circle class="f-acc" cx="336" cy="134" r="16"/><text class="b on mid sm" x="336" y="139.500">A</text>
+<text class="b" x="362" y="128">Linux service</text>
+<text class="sm m" x="362" y="150">starts at boot</text>
+
+<!-- B -->
+<rect class="s f-soft" x="84" y="202" width="186" height="76" rx="14"/>
+<text class="sm b" x="100" y="234">A Windows PC</text>
+<text class="sm m" x="100" y="256">that stays on</text>
+<path class="s c-acc" d="M276 240H302M295 233L302 240L295 247"/>
+<rect class="s c-acc f-accs" x="308" y="202" width="262" height="76" rx="14"/>
+<circle class="f-acc" cx="336" cy="240" r="16"/><text class="b on mid sm" x="336" y="245.500">B</text>
+<text class="b" x="362" y="234">Windows task</text>
+<text class="sm w" x="362" y="256">not yet tested for real</text>
+
+<!-- C -->
+<rect class="s f-soft" x="84" y="308" width="186" height="76" rx="14"/>
+<text class="sm b" x="100" y="340">A Mac</text>
+<text class="sm m" x="100" y="362">that stays on</text>
+<path class="s c-acc" d="M276 346H302M295 339L302 346L295 353"/>
+<rect class="s c-acc f-accs" x="308" y="308" width="262" height="76" rx="14"/>
+<circle class="f-acc" cx="336" cy="346" r="16"/><text class="b on mid sm" x="336" y="351.500">C</text>
+<text class="b" x="362" y="340">macOS service</text>
+<text class="sm w" x="362" y="362">not yet tested for real</text>
+
+<!-- D -->
+<rect class="s f-soft" x="84" y="414" width="186" height="76" rx="14"/>
+<text class="sm b" x="100" y="446">Docker is already</text>
+<text class="sm b" x="100" y="468">installed</text>
+<path class="s c-acc" d="M276 452H302M295 445L302 452L295 459"/>
+<rect class="s c-acc f-accs" x="308" y="414" width="262" height="76" rx="14"/>
+<circle class="f-acc" cx="336" cy="452" r="16"/><text class="b on mid sm" x="336" y="457.500">D</text>
+<text class="b" x="362" y="446">Docker Compose</text>
+<text class="sm m" x="362" y="468">no Node.js needed</text>
+
+<!-- E -->
+<rect class="s f-soft" x="84" y="520" width="186" height="76" rx="14"/>
+<text class="sm b" x="100" y="552">Just a first look,</text>
+<text class="sm b" x="100" y="574">on my own laptop</text>
+<path class="s c-acc" d="M276 558H302M295 551L302 558L295 565"/>
+<rect class="s2 c-mut f-bg" x="308" y="520" width="262" height="76" rx="14"/>
+<circle class="f-mut" cx="336" cy="558" r="16"/><text class="b k mid sm" x="336" y="563.500">E</text>
+<text class="b" x="362" y="552">Try it now</text>
+<text class="sm m" x="362" y="574">stops with the window</text>
+</svg>

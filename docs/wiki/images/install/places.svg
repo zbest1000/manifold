@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="ig" width="600" height="834" viewBox="0 0 600 834" role="img" aria-labelledby="t d">
+<title id="t">Where everything lives on each system</title>
+<desc id="d">Four cabinets, one per system, each with four drawers: app, settings, data and log. Linux: app /opt/manifold, settings /etc/manifold/manifold.env, data /var/lib/manifold, log journalctl -u manifold. Windows: app C:\Program Files\Manifold, settings C:\ProgramData\Manifold\manifold.env, data C:\ProgramData\Manifold\data, log C:\ProgramData\Manifold\logs\manifold.log. macOS: app /usr/local/manifold, settings /usr/local/etc/manifold/manifold.env, data /usr/local/var/manifold, log /usr/local/var/log/manifold/manifold.log. Docker: app inside the image, settings in the file .env next to compose.yml, data in the volume manifold-data, log with docker compose logs.</desc>
+<style>
+/* One style block, identical in every install-guide figure. Colours are the application's tokens
+   (client/src/index.css): light by default, dark when the viewer prefers dark. */
+.ig{--bg:#ffffff;--soft:#f0f0f2;--line:#cdcdd2;--ink:#17171a;--mut:#55555c;--acc:#00747d;--accs:#dcf0f1;--onacc:#ffffff;--good:#137a48;--goods:#def3e7;--warn:#975a00;--warns:#f8ecd6;--bad:#c4282e;--bads:#fbe4e4;font-family:system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif}
+@media (prefers-color-scheme:dark){.ig{--bg:#161617;--soft:#232326;--line:#3a3a3e;--ink:#ececee;--mut:#a3a3a9;--acc:#2cc5cf;--accs:#12383b;--onacc:#04191b;--good:#3fc184;--goods:#143526;--warn:#e3a33a;--warns:#3a2c12;--bad:#f06a63;--bads:#3d1c1a}}
+.ig .bg{fill:var(--bg);stroke:var(--line);stroke-width:1.5}
+.ig .s{fill:none;stroke:var(--ink);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+.ig .s2{fill:none;stroke:var(--ink);stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.ig .s4{fill:none;stroke:var(--ink);stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
+.ig .f-bg{fill:var(--bg)}
+.ig .f-soft{fill:var(--soft)}
+.ig .f-ink{fill:var(--ink)}
+.ig .f-mut{fill:var(--mut)}
+.ig .f-acc{fill:var(--acc)}
+.ig .f-accs{fill:var(--accs)}
+.ig .f-good{fill:var(--good)}
+.ig .f-goods{fill:var(--goods)}
+.ig .f-warn{fill:var(--warn)}
+.ig .f-warns{fill:var(--warns)}
+.ig .f-bad{fill:var(--bad)}
+.ig .f-bads{fill:var(--bads)}
+.ig .c-acc{stroke:var(--acc)}
+.ig .c-mut{stroke:var(--mut)}
+.ig .c-line{stroke:var(--line)}
+.ig .c-good{stroke:var(--good)}
+.ig .c-warn{stroke:var(--warn)}
+.ig .c-bad{stroke:var(--bad)}
+.ig .c-on{stroke:var(--onacc)}
+.ig .c-none{stroke:none}
+.ig .dash{stroke-dasharray:2 9}
+.ig text{fill:var(--ink);font-size:18px}
+.ig .b{font-weight:700}
+.ig .sm{font-size:16px}
+.ig .lg{font-size:22px}
+.ig .m{fill:var(--mut)}
+.ig .a{fill:var(--acc)}
+.ig .g{fill:var(--good)}
+.ig .w{fill:var(--warn)}
+.ig .r{fill:var(--bad)}
+.ig .on{fill:var(--onacc)}
+.ig .k{fill:var(--bg)}
+.ig .mono{font-family:ui-monospace,'SF Mono',Menlo,Consolas,'Liberation Mono',monospace}
+.ig .mid{text-anchor:middle}
+.ig .end{text-anchor:end}
+</style>
+<rect class="bg" x="1" y="1" width="598" height="832" rx="18"/>
+<!-- Linux -->
+<text class="b lg" x="32" y="50">Linux</text>
+<rect class="s f-soft" x="30" y="62" width="540" height="148" rx="12"/>
+<path class="s2 c-line" d="M30 99H570M30 136H570M30 173H570"/>
+<circle class="f-ink" cx="50" cy="80.500" r="6"/><text class="b sm" x="66" y="86">App</text><text class="mono sm" x="152" y="86">/opt/manifold</text>
+<circle class="f-acc" cx="50" cy="117.500" r="6"/><text class="b sm" x="66" y="123">Settings</text><text class="mono sm" x="152" y="123">/etc/manifold/manifold.env</text>
+<circle class="f-good" cx="50" cy="154.500" r="6"/><text class="b sm" x="66" y="160">Data</text><text class="mono sm" x="152" y="160">/var/lib/manifold</text>
+<circle class="f-warn" cx="50" cy="191.500" r="6"/><text class="b sm" x="66" y="197">Log</text><text class="mono sm" x="152" y="197">journalctl -u manifold</text>
+
+<!-- Windows -->
+<text class="b lg" x="32" y="250">Windows</text>
+<rect class="s f-soft" x="30" y="262" width="540" height="148" rx="12"/>
+<path class="s2 c-line" d="M30 299H570M30 336H570M30 373H570"/>
+<circle class="f-ink" cx="50" cy="280.500" r="6"/><text class="b sm" x="66" y="286">App</text><text class="mono sm" x="152" y="286">C:\Program Files\Manifold</text>
+<circle class="f-acc" cx="50" cy="317.500" r="6"/><text class="b sm" x="66" y="323">Settings</text><text class="mono sm" x="152" y="323">C:\ProgramData\Manifold\manifold.env</text>
+<circle class="f-good" cx="50" cy="354.500" r="6"/><text class="b sm" x="66" y="360">Data</text><text class="mono sm" x="152" y="360">C:\ProgramData\Manifold\data</text>
+<circle class="f-warn" cx="50" cy="391.500" r="6"/><text class="b sm" x="66" y="397">Log</text><text class="mono sm" x="152" y="397">C:\ProgramData\Manifold\logs\manifold.log</text>
+
+<!-- macOS -->
+<text class="b lg" x="32" y="450">macOS</text>
+<rect class="s f-soft" x="30" y="462" width="540" height="148" rx="12"/>
+<path class="s2 c-line" d="M30 499H570M30 536H570M30 573H570"/>
+<circle class="f-ink" cx="50" cy="480.500" r="6"/><text class="b sm" x="66" y="486">App</text><text class="mono sm" x="152" y="486">/usr/local/manifold</text>
+<circle class="f-acc" cx="50" cy="517.500" r="6"/><text class="b sm" x="66" y="523">Settings</text><text class="mono sm" x="152" y="523">/usr/local/etc/manifold/manifold.env</text>
+<circle class="f-good" cx="50" cy="554.500" r="6"/><text class="b sm" x="66" y="560">Data</text><text class="mono sm" x="152" y="560">/usr/local/var/manifold</text>
+<circle class="f-warn" cx="50" cy="591.500" r="6"/><text class="b sm" x="66" y="597">Log</text><text class="mono sm" x="152" y="597">/usr/local/var/log/manifold/manifold.log</text>
+
+<!-- Docker -->
+<text class="b lg" x="32" y="650">Docker</text>
+<rect class="s f-soft" x="30" y="662" width="540" height="148" rx="12"/>
+<path class="s2 c-line" d="M30 699H570M30 736H570M30 773H570"/>
+<circle class="f-ink" cx="50" cy="680.500" r="6"/><text class="b sm" x="66" y="686">App</text><text class="sm" x="152" y="686">inside the image</text>
+<circle class="f-acc" cx="50" cy="717.500" r="6"/><text class="b sm" x="66" y="723">Settings</text><text class="sm" x="152" y="723">the file <tspan class="mono">.env</tspan> next to <tspan class="mono">compose.yml</tspan></text>
+<circle class="f-good" cx="50" cy="754.500" r="6"/><text class="b sm" x="66" y="760">Data</text><text class="sm" x="152" y="760">the volume <tspan class="mono">manifold-data</tspan></text>
+<circle class="f-warn" cx="50" cy="791.500" r="6"/><text class="b sm" x="66" y="797">Log</text><text class="mono sm" x="152" y="797">docker compose logs</text>
+</svg>

@@ -2,8 +2,8 @@ MANIFOLD - INSTALLING FROM THIS FOLDER
 ======================================
 
 You need Node.js 20.19 or newer (the LTS version from https://nodejs.org). Nothing else.
-Step-by-step guide with pictures: https://zbest1000.github.io/manifold/docs/operations/
-(section "Running as a service").
+Step-by-step guide with pictures: https://zbest1000.github.io/manifold/docs/install-guide/
+Reference (every option): https://zbest1000.github.io/manifold/docs/operations/ ("Running as a service").
 
 Check the download first (optional): compare the SHA-256 of the archive with SHA256SUMS
   Linux:   sha256sum -c SHA256SUMS --ignore-missing

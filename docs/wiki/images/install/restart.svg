@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="ig" width="600" height="590" viewBox="0 0 600 590" role="img" aria-labelledby="t d">
+<title id="t">What happens after a crash or a reboot</title>
+<desc id="d">A loop with two states. Manifold running becomes Manifold stopped after a crash, a power cut or a reboot. The service manager, which watches Manifold all the time, starts it again within seconds. The service manager is systemd on Linux, Task Scheduler on Windows, launchd on macOS, or Docker. Settings and data stay on disk: brokers, devices and mappings are still there, and connections come back by themselves.</desc>
+<style>
+/* One style block, identical in every install-guide figure. Colours are the application's tokens
+   (client/src/index.css): light by default, dark when the viewer prefers dark. */
+.ig{--bg:#ffffff;--soft:#f0f0f2;--line:#cdcdd2;--ink:#17171a;--mut:#55555c;--acc:#00747d;--accs:#dcf0f1;--onacc:#ffffff;--good:#137a48;--goods:#def3e7;--warn:#975a00;--warns:#f8ecd6;--bad:#c4282e;--bads:#fbe4e4;font-family:system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif}
+@media (prefers-color-scheme:dark){.ig{--bg:#161617;--soft:#232326;--line:#3a3a3e;--ink:#ececee;--mut:#a3a3a9;--acc:#2cc5cf;--accs:#12383b;--onacc:#04191b;--good:#3fc184;--goods:#143526;--warn:#e3a33a;--warns:#3a2c12;--bad:#f06a63;--bads:#3d1c1a}}
+.ig .bg{fill:var(--bg);stroke:var(--line);stroke-width:1.5}
+.ig .s{fill:none;stroke:var(--ink);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+.ig .s2{fill:none;stroke:var(--ink);stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.ig .s4{fill:none;stroke:var(--ink);stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
+.ig .f-bg{fill:var(--bg)}
+.ig .f-soft{fill:var(--soft)}
+.ig .f-ink{fill:var(--ink)}
+.ig .f-mut{fill:var(--mut)}
+.ig .f-acc{fill:var(--acc)}
+.ig .f-accs{fill:var(--accs)}
+.ig .f-good{fill:var(--good)}
+.ig .f-goods{fill:var(--goods)}
+.ig .f-warn{fill:var(--warn)}
+.ig .f-warns{fill:var(--warns)}
+.ig .f-bad{fill:var(--bad)}
+.ig .f-bads{fill:var(--bads)}
+.ig .c-acc{stroke:var(--acc)}
+.ig .c-mut{stroke:var(--mut)}
+.ig .c-line{stroke:var(--line)}
+.ig .c-good{stroke:var(--good)}
+.ig .c-warn{stroke:var(--warn)}
+.ig .c-bad{stroke:var(--bad)}
+.ig .c-on{stroke:var(--onacc)}
+.ig .c-none{stroke:none}
+.ig .dash{stroke-dasharray:2 9}
+.ig text{fill:var(--ink);font-size:18px}
+.ig .b{font-weight:700}
+.ig .sm{font-size:16px}
+.ig .lg{font-size:22px}
+.ig .m{fill:var(--mut)}
+.ig .a{fill:var(--acc)}
+.ig .g{fill:var(--good)}
+.ig .w{fill:var(--warn)}
+.ig .r{fill:var(--bad)}
+.ig .on{fill:var(--onacc)}
+.ig .k{fill:var(--bg)}
+.ig .mono{font-family:ui-monospace,'SF Mono',Menlo,Consolas,'Liberation Mono',monospace}
+.ig .mid{text-anchor:middle}
+.ig .end{text-anchor:end}
+</style>
+<rect class="bg" x="1" y="1" width="598" height="588" rx="18"/>
+<!-- running -->
+<rect class="s c-good f-goods" x="30" y="116" width="230" height="88" rx="18"/>
+<circle class="f-good" cx="66" cy="160" r="15"/><path class="s c-on" d="M58.500 160.500L64 166L74 154"/>
+<text class="b" x="92" y="155">Manifold</text>
+<text class="b g" x="92" y="178">running</text>
+
+<!-- stopped -->
+<rect class="s c-bad f-bads" x="340" y="116" width="230" height="88" rx="18"/>
+<circle class="f-bad" cx="376" cy="160" r="15"/><path class="s c-on" d="M370 154L382 166M382 154L370 166"/>
+<text class="b" x="402" y="155">Manifold</text>
+<text class="b r" x="402" y="178">stopped</text>
+
+<!-- running -> stopped -->
+<path class="s c-bad" d="M145 108C145 52 455 52 455 108M447 99L455 108L463 99"/>
+<text class="sm b r mid" x="300" y="42">crash, power cut or reboot</text>
+
+<!-- stopped -> running -->
+<path class="s c-good" d="M455 212C455 268 145 268 145 212M137 221L145 212L153 221"/>
+<text class="sm b g mid" x="300" y="238">started again</text>
+
+<!-- service manager -->
+<path class="s c-good" d="M300 318V262M292 270L300 262L308 270"/>
+<rect class="s f-soft" x="120" y="322" width="360" height="84" rx="16"/>
+<circle class="s2" cx="158" cy="364" r="17"/>
+<path class="s2" d="M158 353V364L166 370"/>
+<text class="b" x="190" y="358">Service manager</text>
+<text class="sm m" x="190" y="382">watches Manifold all the time</text>
+<text class="sm m mid" x="300" y="432">systemd · Task Scheduler · launchd · Docker</text>
+
+<!-- disk -->
+<rect class="s4 c-acc f-bg" x="30" y="462" width="540" height="100" rx="18"/>
+<path class="s" d="M56 492v40c0 7 12 12 26 12s26 -5 26 -12v-40"/>
+<ellipse class="s" cx="82" cy="492" rx="26" ry="11"/>
+<path class="s2" d="M56 512c0 7 12 12 26 12s26 -5 26 -12"/>
+<text class="b" x="130" y="500">Settings and data stay on disk</text>
+<text class="sm m" x="130" y="524">Brokers, devices and mappings are still there.</text>
+<text class="sm m" x="130" y="546">Connections come back by themselves.</text>
+</svg>

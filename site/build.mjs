@@ -4,8 +4,10 @@
 //                     the MCP tool count from mcp/index.js, screenshots from docs/wiki/images/
 //   /docs/...         every docs/wiki page (in _Sidebar.md order) and the repository documents in site.config.mjs
 //   /docs/releases/   one page per docs/releases/vX.Y.Z.md
+// SVG drawings that switch colours with prefers-color-scheme are put inline (lib/figures.mjs), so they follow
+// the site's own theme switch as well; every other image is an <img>.
 // It exits non-zero, so the Pages workflow does not deploy, on a missing README marker, a broken link or anchor,
-// a missing image, a Mermaid block that does not parse, or a page over the size limit.
+// a missing image, an unsafe drawing, a Mermaid block that does not parse, or a page over the size limit.
 //
 // Environment: SITE_BASE (default /manifold/), SITE_URL (absolute URL of the base), SITE_OUT (output directory).
 
@@ -18,6 +20,7 @@ import { createMarkdown, escapeHtml, stripEmoji } from './lib/markdown.mjs';
 import { createLinkResolver } from './lib/links.mjs';
 import { extractSection, listItems, markdownSection, markerNames, mcpToolNames, newestRelease, compareVersions } from './lib/sources.mjs';
 import { imageSize } from './lib/images.mjs';
+import { inlineSvg, isThemeAware } from './lib/figures.mjs';
 import { parseSidebar } from './lib/sidebar.mjs';
 import { checkSite } from './lib/check.mjs';
 
@@ -112,6 +115,7 @@ export async function build({ root = path.resolve(here, '..'), out = path.join(h
   const anchorCache = new Map();
   const images = new Map(); // site path (under out) -> repo path
   const imageSizes = new Map(); // url -> size
+  const drawings = new Map(); // url -> {source, rel}: SVGs that follow the colour scheme, shown inline
   let md; // assigned below; anchorsOf needs the parser
   const kindOf = (rel) => {
     if (rel.split('/').includes('node_modules')) return null;
@@ -134,7 +138,9 @@ export async function build({ root = path.resolve(here, '..'), out = path.join(h
     if (!images.has(sitePath)) {
       images.set(sitePath, rel);
       try {
-        imageSizes.set(url, imageSize(fs.readFileSync(path.join(root, rel)), rel));
+        const buf = fs.readFileSync(path.join(root, rel));
+        imageSizes.set(url, imageSize(buf, rel));
+        if (/\.svg$/i.test(rel) && isThemeAware(buf.toString('utf8'))) drawings.set(url, { source: buf.toString('utf8'), rel });
       } catch (e) {
         errors.push(e.message);
       }
@@ -146,7 +152,18 @@ export async function build({ root = path.resolve(here, '..'), out = path.join(h
     return p ? { url: p.url, anchors: anchorsOf(rel) } : undefined;
   };
   const resolver = createLinkResolver({ repoUrl, branch: config.branch, pageFor, kindOf, anchorsOf, imageUrl });
-  md = createMarkdown({ resolve: resolver.resolve, imageSize: (url) => imageSizes.get(url) });
+  const figure = (url, env) => {
+    const d = drawings.get(url);
+    if (!d) return undefined;
+    // A drawing used twice on one page gets a second set of ids.
+    const base = path.basename(d.rel, '.svg').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    const n = (env.figures.get(base) || 0) + 1;
+    env.figures.set(base, n);
+    const r = inlineSvg(d.source, { name: n === 1 ? base : `${base}-${n}`, file: d.rel });
+    env.problems.push(...r.errors);
+    return r.html;
+  };
+  md = createMarkdown({ resolve: resolver.resolve, imageSize: (url) => imageSizes.get(url), figure });
 
   // ---- navigation from _Sidebar.md ----------------------------------------------------------------
   const nav = []; // [{title, items: [{label, href, page?, external}]}]

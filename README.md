@@ -10,7 +10,7 @@ Manifold is a self-hosted web application that reads live data from your plant's
 
 <!-- site:description:end -->
 
-**[Website](https://zbest1000.github.io/manifold/)** · **[Docs (wiki)](https://github.com/zbest1000/manifold/wiki)** · **[Architecture](ARCHITECTURE.md)** · **[Changelog](CHANGELOG.md)** · **[Security](SECURITY.md)**
+**[Website](https://zbest1000.github.io/manifold/)** · **[Install guide](docs/wiki/Install-Guide.md)** · **[Docs (wiki)](https://github.com/zbest1000/manifold/wiki)** · **[Architecture](ARCHITECTURE.md)** · **[Changelog](CHANGELOG.md)** · **[Security](SECURITY.md)**
 
 ## What you can do with it
 
@@ -108,6 +108,8 @@ The full set of diagrams (processes, the path of one value from a PLC register t
 
 <!-- site:quick-start:start -->
 
+**First time, or not at home in a terminal?** Follow the **[Install guide](docs/wiki/Install-Guide.md)**: step by step, with pictures, from "which file do I download" to "it starts by itself after a reboot", for Linux, Windows, macOS and Docker. The commands below are the short version.
+
 ### Docker
 
 The image serves the API and the built UI from one container. Without a token the server listens on loopback only, which inside a container means nobody can reach it, so pass a token:
@@ -132,7 +134,7 @@ tar -xzf manifold-1.1.0.tar.gz && cd manifold-1.1.0
 sudo ./service/linux/install.sh    # installs, starts at boot, prints the address and the access token
 ```
 
-`INSTALL.txt` in the archive has the steps for Windows, macOS and Docker. Details, upgrades, backups and what happens on a crash or a power cut: [Operations: running as a service](docs/wiki/Operations.md#running-as-a-service).
+`INSTALL.txt` in the archive has the steps for Windows, macOS and Docker; the [Install guide](docs/wiki/Install-Guide.md) walks through each of them. Details, upgrades, backups and what happens on a crash or a power cut: [Operations: running as a service](docs/wiki/Operations.md#running-as-a-service).
 
 ### From source
 

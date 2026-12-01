@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="ig" width="600" height="600" viewBox="0 0 600 600" role="img" aria-labelledby="t d">
+<title id="t">What is inside the unpacked folder</title>
+<desc id="d">A folder tree for manifold-1.1.0. Three items matter to you: INSTALL.txt, the short instructions; service, the installers for Linux, Windows, macOS and Docker; and bin, which starts Manifold by hand. manifold.env.example explains every setting. The folders server and client are the program and the web page: leave them as they are. VERSION, LICENSE and CHANGELOG.md are for reference.</desc>
+<style>
+/* One style block, identical in every install-guide figure. Colours are the application's tokens
+   (client/src/index.css): light by default, dark when the viewer prefers dark. */
+.ig{--bg:#ffffff;--soft:#f0f0f2;--line:#cdcdd2;--ink:#17171a;--mut:#55555c;--acc:#00747d;--accs:#dcf0f1;--onacc:#ffffff;--good:#137a48;--goods:#def3e7;--warn:#975a00;--warns:#f8ecd6;--bad:#c4282e;--bads:#fbe4e4;font-family:system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif}
+@media (prefers-color-scheme:dark){.ig{--bg:#161617;--soft:#232326;--line:#3a3a3e;--ink:#ececee;--mut:#a3a3a9;--acc:#2cc5cf;--accs:#12383b;--onacc:#04191b;--good:#3fc184;--goods:#143526;--warn:#e3a33a;--warns:#3a2c12;--bad:#f06a63;--bads:#3d1c1a}}
+.ig .bg{fill:var(--bg);stroke:var(--line);stroke-width:1.5}
+.ig .s{fill:none;stroke:var(--ink);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+.ig .s2{fill:none;stroke:var(--ink);stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.ig .s4{fill:none;stroke:var(--ink);stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
+.ig .f-bg{fill:var(--bg)}
+.ig .f-soft{fill:var(--soft)}
+.ig .f-ink{fill:var(--ink)}
+.ig .f-mut{fill:var(--mut)}
+.ig .f-acc{fill:var(--acc)}
+.ig .f-accs{fill:var(--accs)}
+.ig .f-good{fill:var(--good)}
+.ig .f-goods{fill:var(--goods)}
+.ig .f-warn{fill:var(--warn)}
+.ig .f-warns{fill:var(--warns)}
+.ig .f-bad{fill:var(--bad)}
+.ig .f-bads{fill:var(--bads)}
+.ig .c-acc{stroke:var(--acc)}
+.ig .c-mut{stroke:var(--mut)}
+.ig .c-line{stroke:var(--line)}
+.ig .c-good{stroke:var(--good)}
+.ig .c-warn{stroke:var(--warn)}
+.ig .c-bad{stroke:var(--bad)}
+.ig .c-on{stroke:var(--onacc)}
+.ig .c-none{stroke:none}
+.ig .dash{stroke-dasharray:2 9}
+.ig text{fill:var(--ink);font-size:18px}
+.ig .b{font-weight:700}
+.ig .sm{font-size:16px}
+.ig .lg{font-size:22px}
+.ig .m{fill:var(--mut)}
+.ig .a{fill:var(--acc)}
+.ig .g{fill:var(--good)}
+.ig .w{fill:var(--warn)}
+.ig .r{fill:var(--bad)}
+.ig .on{fill:var(--onacc)}
+.ig .k{fill:var(--bg)}
+.ig .mono{font-family:ui-monospace,'SF Mono',Menlo,Consolas,'Liberation Mono',monospace}
+.ig .mid{text-anchor:middle}
+.ig .end{text-anchor:end}
+</style>
+<rect class="bg" x="1" y="1" width="598" height="598" rx="18"/>
+<!-- root folder -->
+<path class="s f-accs c-acc" d="M36 40h28l8 10h36a6 6 0 0 1 6 6v20a6 6 0 0 1 -6 6H36a6 6 0 0 1 -6 -6V46a6 6 0 0 1 6 -6Z"/>
+<text class="mono b" x="130" y="68">manifold-1.1.0</text>
+<text class="sm m end" x="570" y="68">the unpacked folder</text>
+
+<!-- trunk -->
+<path class="s c-line" d="M56 84V540M56 130H84M56 198H84M56 266H84M56 334H84M56 402H84M56 470H84M56 540H84"/>
+
+<!-- INSTALL.txt -->
+<rect class="s c-acc f-accs" x="88" y="102" width="482" height="56" rx="12"/>
+<path class="s2" d="M104 116h14l8 8v22h-22ZM118 116v8h8"/>
+<text class="mono b sm" x="138" y="126">INSTALL.txt</text>
+<text class="sm a b" x="138" y="148">the short instructions: read this first</text>
+
+<!-- service -->
+<rect class="s c-acc f-accs" x="88" y="170" width="482" height="56" rx="12"/>
+<path class="s2" d="M104 186h9l4 5h12v18h-25Z"/>
+<text class="mono b sm" x="138" y="194">service/</text>
+<text class="sm a b" x="138" y="216">installers: linux, windows, macos, docker</text>
+
+<!-- bin -->
+<rect class="s c-acc f-accs" x="88" y="238" width="482" height="56" rx="12"/>
+<path class="s2" d="M104 254h9l4 5h12v18h-25Z"/>
+<text class="mono b sm" x="138" y="262">bin/</text>
+<text class="sm a b" x="138" y="284">starts Manifold by hand, to try it</text>
+
+<!-- env example -->
+<rect class="s2 c-line f-bg" x="88" y="306" width="482" height="56" rx="12"/>
+<path class="s2" d="M104 320h14l8 8v22h-22ZM118 320v8h8"/>
+<text class="mono sm" x="138" y="330">manifold.env.example</text>
+<text class="sm m" x="138" y="352">every setting, explained</text>
+
+<!-- server -->
+<rect class="s2 c-line f-bg" x="88" y="374" width="482" height="56" rx="12"/>
+<path class="s2 c-mut" d="M104 390h9l4 5h12v18h-25Z"/>
+<text class="mono sm m" x="138" y="398">server/</text>
+<text class="sm m" x="138" y="420">the program itself: leave it as it is</text>
+
+<!-- client -->
+<rect class="s2 c-line f-bg" x="88" y="442" width="482" height="56" rx="12"/>
+<path class="s2 c-mut" d="M104 458h9l4 5h12v18h-25Z"/>
+<text class="mono sm m" x="138" y="466">client/</text>
+<text class="sm m" x="138" y="488">the web page: leave it as it is</text>
+
+<!-- the rest -->
+<rect class="s2 c-line f-bg" x="88" y="510" width="482" height="56" rx="12"/>
+<path class="s2 c-mut" d="M104 524h14l8 8v22h-22ZM118 524v8h8"/>
+<text class="mono sm m" x="138" y="534">VERSION  LICENSE  CHANGELOG.md</text>
+<text class="sm m" x="138" y="556">for reference</text>
+</svg>

@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="ig" width="600" height="560" viewBox="0 0 600 560" role="img" aria-labelledby="t d">
+<title id="t">Which file to download from the Releases page</title>
+<desc id="d">A drawing of the GitHub Releases page with the list called Assets. Take manifold-version.tar.gz for Linux and macOS, or manifold-version.zip for Windows. SHA256SUMS is optional, for checking the download. The two entries called Source code are crossed out: they are not the ready-to-run file.</desc>
+<style>
+/* One style block, identical in every install-guide figure. Colours are the application's tokens
+   (client/src/index.css): light by default, dark when the viewer prefers dark. */
+.ig{--bg:#ffffff;--soft:#f0f0f2;--line:#cdcdd2;--ink:#17171a;--mut:#55555c;--acc:#00747d;--accs:#dcf0f1;--onacc:#ffffff;--good:#137a48;--goods:#def3e7;--warn:#975a00;--warns:#f8ecd6;--bad:#c4282e;--bads:#fbe4e4;font-family:system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif}
+@media (prefers-color-scheme:dark){.ig{--bg:#161617;--soft:#232326;--line:#3a3a3e;--ink:#ececee;--mut:#a3a3a9;--acc:#2cc5cf;--accs:#12383b;--onacc:#04191b;--good:#3fc184;--goods:#143526;--warn:#e3a33a;--warns:#3a2c12;--bad:#f06a63;--bads:#3d1c1a}}
+.ig .bg{fill:var(--bg);stroke:var(--line);stroke-width:1.5}
+.ig .s{fill:none;stroke:var(--ink);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+.ig .s2{fill:none;stroke:var(--ink);stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.ig .s4{fill:none;stroke:var(--ink);stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
+.ig .f-bg{fill:var(--bg)}
+.ig .f-soft{fill:var(--soft)}
+.ig .f-ink{fill:var(--ink)}
+.ig .f-mut{fill:var(--mut)}
+.ig .f-acc{fill:var(--acc)}
+.ig .f-accs{fill:var(--accs)}
+.ig .f-good{fill:var(--good)}
+.ig .f-goods{fill:var(--goods)}
+.ig .f-warn{fill:var(--warn)}
+.ig .f-warns{fill:var(--warns)}
+.ig .f-bad{fill:var(--bad)}
+.ig .f-bads{fill:var(--bads)}
+.ig .c-acc{stroke:var(--acc)}
+.ig .c-mut{stroke:var(--mut)}
+.ig .c-line{stroke:var(--line)}
+.ig .c-good{stroke:var(--good)}
+.ig .c-warn{stroke:var(--warn)}
+.ig .c-bad{stroke:var(--bad)}
+.ig .c-on{stroke:var(--onacc)}
+.ig .c-none{stroke:none}
+.ig .dash{stroke-dasharray:2 9}
+.ig text{fill:var(--ink);font-size:18px}
+.ig .b{font-weight:700}
+.ig .sm{font-size:16px}
+.ig .lg{font-size:22px}
+.ig .m{fill:var(--mut)}
+.ig .a{fill:var(--acc)}
+.ig .g{fill:var(--good)}
+.ig .w{fill:var(--warn)}
+.ig .r{fill:var(--bad)}
+.ig .on{fill:var(--onacc)}
+.ig .k{fill:var(--bg)}
+.ig .mono{font-family:ui-monospace,'SF Mono',Menlo,Consolas,'Liberation Mono',monospace}
+.ig .mid{text-anchor:middle}
+.ig .end{text-anchor:end}
+</style>
+<rect class="bg" x="1" y="1" width="598" height="558" rx="18"/>
+<!-- browser window -->
+<rect class="s f-bg" x="24" y="24" width="552" height="512" rx="14"/>
+<path class="s" d="M24 72H576"/>
+<circle class="f-mut" cx="48" cy="48" r="5"/><circle class="f-mut" cx="66" cy="48" r="5"/><circle class="f-mut" cx="84" cy="48" r="5"/>
+<rect class="f-soft" x="106" y="34" width="452" height="28" rx="14"/>
+<text class="sm mono m" x="122" y="53.500">github.com/zbest1000/manifold/releases</text>
+
+<text class="b lg" x="48" y="112">Manifold 1.1.0</text>
+<rect class="s2 c-good f-goods" x="222" y="92" width="74" height="26" rx="13"/>
+<text class="sm b g mid" x="259" y="110.500">Latest</text>
+<text class="b m" x="48" y="156">Assets</text>
+
+<!-- tar.gz -->
+<rect class="s c-acc f-accs" x="44" y="172" width="512" height="56" rx="12"/>
+<circle class="f-good" cx="72" cy="200" r="13"/><path class="s c-on" d="M65.500 200.500L70.500 205.500L79 195"/>
+<text class="mono b sm" x="98" y="205.500">manifold-1.1.0.tar.gz</text>
+<text class="sm b a end" x="540" y="205.500">Linux, macOS</text>
+
+<!-- zip -->
+<rect class="s c-acc f-accs" x="44" y="240" width="512" height="56" rx="12"/>
+<circle class="f-good" cx="72" cy="268" r="13"/><path class="s c-on" d="M65.500 268.500L70.500 273.500L79 263"/>
+<text class="mono b sm" x="98" y="273.500">manifold-1.1.0.zip</text>
+<text class="sm b a end" x="540" y="273.500">Windows</text>
+
+<!-- SHA256SUMS -->
+<rect class="s2 c-line f-bg" x="44" y="308" width="512" height="56" rx="12"/>
+<circle class="s2 c-mut" cx="72" cy="336" r="12"/><path class="s2 c-mut" d="M72 330v7M72 341.500v0.500"/>
+<text class="mono sm" x="98" y="341.500">SHA256SUMS</text>
+<text class="sm m end" x="540" y="341.500">optional: checks the file</text>
+
+<!-- Source code zip -->
+<rect class="s2 c-line f-bg" x="44" y="376" width="512" height="56" rx="12"/>
+<circle class="f-bad" cx="72" cy="404" r="13"/><path class="s c-on" d="M66.500 398.500L77.500 409.500M77.500 398.500L66.500 409.500"/>
+<text class="mono sm m" x="98" y="409.500">Source code (zip)</text>
+<path class="s2 c-bad" d="M94 404H266"/>
+<text class="sm b r end" x="540" y="409.500">not this one</text>
+
+<!-- Source code tar.gz -->
+<rect class="s2 c-line f-bg" x="44" y="444" width="512" height="56" rx="12"/>
+<circle class="f-bad" cx="72" cy="472" r="13"/><path class="s c-on" d="M66.500 466.500L77.500 477.500M77.500 466.500L66.500 477.500"/>
+<text class="mono sm m" x="98" y="477.500">Source code (tar.gz)</text>
+<path class="s2 c-bad" d="M94 472H294"/>
+<text class="sm b r end" x="540" y="477.500">not this one</text>
+</svg>

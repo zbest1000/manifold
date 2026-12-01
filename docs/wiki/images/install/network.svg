@@ -1,0 +1,117 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="ig" width="600" height="640" viewBox="0 0 600 640" role="img" aria-labelledby="t d">
+<title id="t">Where Manifold sits on the plant network</title>
+<desc id="d">Top: your plant equipment, a PLC, a meter and an MQTT broker. Middle: the Manifold computer, which listens on port 5000. Bottom: people with web browsers on a laptop and a control room PC. Manifold only reads from the PLC and the meter. It subscribes to the broker and can publish clean topics back to it. People open the web page on port 5000 and enter the token once.</desc>
+<style>
+/* One style block, identical in every install-guide figure. Colours are the application's tokens
+   (client/src/index.css): light by default, dark when the viewer prefers dark. */
+.ig{--bg:#ffffff;--soft:#f0f0f2;--line:#cdcdd2;--ink:#17171a;--mut:#55555c;--acc:#00747d;--accs:#dcf0f1;--onacc:#ffffff;--good:#137a48;--goods:#def3e7;--warn:#975a00;--warns:#f8ecd6;--bad:#c4282e;--bads:#fbe4e4;font-family:system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif}
+@media (prefers-color-scheme:dark){.ig{--bg:#161617;--soft:#232326;--line:#3a3a3e;--ink:#ececee;--mut:#a3a3a9;--acc:#2cc5cf;--accs:#12383b;--onacc:#04191b;--good:#3fc184;--goods:#143526;--warn:#e3a33a;--warns:#3a2c12;--bad:#f06a63;--bads:#3d1c1a}}
+.ig .bg{fill:var(--bg);stroke:var(--line);stroke-width:1.5}
+.ig .s{fill:none;stroke:var(--ink);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+.ig .s2{fill:none;stroke:var(--ink);stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.ig .s4{fill:none;stroke:var(--ink);stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
+.ig .f-bg{fill:var(--bg)}
+.ig .f-soft{fill:var(--soft)}
+.ig .f-ink{fill:var(--ink)}
+.ig .f-mut{fill:var(--mut)}
+.ig .f-acc{fill:var(--acc)}
+.ig .f-accs{fill:var(--accs)}
+.ig .f-good{fill:var(--good)}
+.ig .f-goods{fill:var(--goods)}
+.ig .f-warn{fill:var(--warn)}
+.ig .f-warns{fill:var(--warns)}
+.ig .f-bad{fill:var(--bad)}
+.ig .f-bads{fill:var(--bads)}
+.ig .c-acc{stroke:var(--acc)}
+.ig .c-mut{stroke:var(--mut)}
+.ig .c-line{stroke:var(--line)}
+.ig .c-good{stroke:var(--good)}
+.ig .c-warn{stroke:var(--warn)}
+.ig .c-bad{stroke:var(--bad)}
+.ig .c-on{stroke:var(--onacc)}
+.ig .c-none{stroke:none}
+.ig .dash{stroke-dasharray:2 9}
+.ig text{fill:var(--ink);font-size:18px}
+.ig .b{font-weight:700}
+.ig .sm{font-size:16px}
+.ig .lg{font-size:22px}
+.ig .m{fill:var(--mut)}
+.ig .a{fill:var(--acc)}
+.ig .g{fill:var(--good)}
+.ig .w{fill:var(--warn)}
+.ig .r{fill:var(--bad)}
+.ig .on{fill:var(--onacc)}
+.ig .k{fill:var(--bg)}
+.ig .mono{font-family:ui-monospace,'SF Mono',Menlo,Consolas,'Liberation Mono',monospace}
+.ig .mid{text-anchor:middle}
+.ig .end{text-anchor:end}
+</style>
+<rect class="bg" x="1" y="1" width="598" height="638" rx="18"/>
+<text class="sm m" x="30" y="40">YOUR PLANT EQUIPMENT</text>
+
+<!-- PLC -->
+<rect class="s f-soft" x="30" y="56" width="150" height="88" rx="14"/>
+<rect class="s2" x="48" y="74" width="34" height="46" rx="4"/>
+<path class="s2" d="M56 86H74M56 96H74M56 106H66"/>
+<text class="b" x="96" y="96">PLC</text>
+<text class="sm m" x="96" y="118">controller</text>
+
+<!-- Meter -->
+<rect class="s f-soft" x="225" y="56" width="150" height="88" rx="14"/>
+<circle class="s2" cx="262" cy="98" r="19"/>
+<path class="s2 c-acc" d="M262 98L273 87"/>
+<path class="s2" d="M250 98h2M262 86v2M272 98h2"/>
+<text class="b" x="292" y="96">Meter</text>
+<text class="sm m" x="292" y="118">or drive</text>
+
+<!-- Broker -->
+<rect class="s f-soft" x="420" y="56" width="150" height="88" rx="14"/>
+<circle class="s2" cx="455" cy="98" r="7"/>
+<path class="s2" d="M455 78v13M455 105v13M436 98h12M462 98h6M441 84l9 9M441 112l9 -9"/>
+<text class="b" x="478" y="96">MQTT</text>
+<text class="sm m" x="478" y="118">broker</text>
+
+<!-- arrows down to Manifold -->
+<path class="s c-acc" d="M105 146V270M97 262L105 270L113 262"/>
+<path class="s c-acc" d="M300 146V270M292 262L300 270L308 262"/>
+<path class="s c-acc" d="M495 152V270M487 262L495 270L503 262M487 160L495 152L503 160"/>
+<rect class="f-accs" x="52" y="190" width="106" height="32" rx="16"/>
+<text class="sm b a mid" x="105" y="211.500">reads only</text>
+<rect class="f-accs" x="247" y="190" width="106" height="32" rx="16"/>
+<text class="sm b a mid" x="300" y="211.500">reads only</text>
+<rect class="f-accs" x="430" y="190" width="130" height="32" rx="16"/>
+<text class="sm b a mid" x="495" y="211.500">both ways</text>
+
+<!-- Manifold -->
+<rect class="s4 c-acc f-bg" x="30" y="274" width="540" height="112" rx="18"/>
+<rect class="s" x="56" y="298" width="64" height="44" rx="5"/>
+<path class="s" d="M88 342V356M72 356H104"/>
+<path class="s2 c-acc" d="M66 322h12l5 -10l8 18l5 -8h14"/>
+<text class="b lg" x="142" y="322">Manifold computer</text>
+<text class="sm m" x="142" y="348">a spare PC, mini-PC or VM, always on</text>
+<rect class="f-acc" x="458" y="290" width="96" height="30" rx="15"/>
+<text class="sm b on mid" x="506" y="310.500">port 5000</text>
+
+<!-- arrows to people -->
+<path class="s c-acc" d="M170 396V496M162 404L170 396L178 404M162 488L170 496L178 488"/>
+<path class="s c-acc" d="M430 396V496M422 404L430 396L438 404M422 488L430 496L438 488"/>
+<rect class="f-accs" x="192" y="420" width="216" height="54" rx="20"/>
+<text class="sm b a mid" x="300" y="444">web page on port 5000</text>
+<text class="sm a mid" x="300" y="463">token asked once</text>
+
+<!-- laptop -->
+<rect class="s f-soft" x="60" y="500" width="220" height="88" rx="14"/>
+<rect class="s2" x="82" y="522" width="44" height="30" rx="3"/>
+<path class="s2" d="M74 560H134"/>
+<text class="b" x="148" y="540">Your laptop</text>
+<text class="sm m" x="148" y="562">any browser</text>
+
+<!-- control room PC -->
+<rect class="s f-soft" x="320" y="500" width="220" height="88" rx="14"/>
+<rect class="s2" x="342" y="520" width="44" height="30" rx="3"/>
+<path class="s2" d="M364 550V562M354 562H374"/>
+<text class="b" x="402" y="540">Control room</text>
+<text class="sm m" x="402" y="562">any browser</text>
+
+<text class="sm m" x="30" y="618">PEOPLE, WITH A WEB BROWSER</text>
+</svg>

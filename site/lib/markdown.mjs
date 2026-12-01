@@ -52,8 +52,9 @@ function truncate(s, n) {
  * @param {object} o
  * @param {(href: string, from: string, opts?: object) => {href: string, external?: boolean, error?: string}} o.resolve
  * @param {(url: string) => {width: number, height: number} | undefined} o.imageSize
+ * @param {(url: string, env: object) => string | undefined} [o.figure]  HTML to put in place of an <img> (inline SVG drawings)
  */
-export function createMarkdown({ resolve, imageSize }) {
+export function createMarkdown({ resolve, imageSize, figure = () => undefined }) {
   const md = new MarkdownIt({ html: true, linkify: false, typographer: false });
 
   md.core.ruler.push('site_structure', (state) => {
@@ -147,6 +148,9 @@ export function createMarkdown({ resolve, imageSize }) {
       return '';
     }
     if (!alt.trim()) env.problems.push(`${env.from}: image "${src}" has no alt text`);
+    // A drawing that follows the colour scheme goes inline, so it also follows the site's theme switch.
+    const inline = figure(r.href, env);
+    if (inline) return inline;
     const title = t.attrGet('title');
     return `<img src="${escapeHtml(r.href)}" alt="${escapeHtml(alt)}" width="${size.width}" height="${size.height}" loading="lazy" decoding="async"${title ? ` title="${escapeHtml(title)}"` : ''}>`;
   };
@@ -207,6 +211,7 @@ export function createMarkdown({ resolve, imageSize }) {
       mermaid: [],
       problems: [],
       warnings: [],
+      figures: new Map(),
       tables: 0,
     };
   }
