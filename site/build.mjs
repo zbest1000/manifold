@@ -348,6 +348,8 @@ export async function build({ root = path.resolve(here, '..'), out = path.join(h
     landing.releaseIntro = `${date ? `Released ${date}. ` : ''}Highlights from the release notes.`;
     landing.releaseHighlights = r ? r.html : '';
     landing.releaseLinks.push(`<a href="${bySource.get(rel).url}">Full release notes for ${escapeHtml(v)}</a>`);
+    // The published release: its page on GitHub has the downloads (tar.gz, zip, SHA256SUMS).
+    if (config.repoUrl && releaseDate(v)) landing.releaseLinks.unshift(`<a href="${config.repoUrl}/releases/tag/${newest}">Download ${escapeHtml(v)}</a>`);
     if (compareVersions(v, version) !== 0) warnings.push(`newest release notes are ${newest}, package.json is ${version}`);
   } else {
     const top = markdownSection(changelog, /^\[\d+\.\d+\.\d+[^\]]*\]/);
