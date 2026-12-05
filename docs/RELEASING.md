@@ -18,7 +18,7 @@ workflow.)
 *Run workflow*. It releases the version in `package.json` as `v<version>`, creates the tag itself, and
 refuses to run if that tag already exists or if it is started from another branch.
 
-Either way, the run of `.github/workflows/release.yml`, which:
+Either way, `.github/workflows/release.yml` runs and:
 
 1. Builds the root `Dockerfile` (client bundled into the server image) and
    pushes `ghcr.io/<owner>/manifold` tagged `<version>`, `<major>.<minor>`,
