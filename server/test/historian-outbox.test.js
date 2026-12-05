@@ -513,7 +513,10 @@ test('a wedged historian does not delay the healthy ones; one in-flight flush pe
   outbox.enqueue('fast', [{ tag: 't', ts: 1, value: 1 }]);
   const f1 = outbox.flush();
   const f2 = outbox.flush(); // overlapping tick joins the in-flight flush
-  await sleep(50);
+  // Wait for the healthy historian's delivery itself, not for a fixed time: on a busy machine the
+  // write (file I/O, then the fetch) can take longer than any small sleep. The slow one stays wedged
+  // until release(), so a healthy delivery here still proves it was not held up.
+  for (let waited = 0; waited < 5000 && !(writes.fast === 1 && outbox.getStats().fast.written === 1 && writes.slow === 1); waited += 10) await sleep(10);
   assert.strictEqual(writes.fast, 1, 'healthy historian delivered while the other is wedged');
   assert.strictEqual(outbox.getStats().fast.written, 1);
   assert.strictEqual(writes.slow, 1);

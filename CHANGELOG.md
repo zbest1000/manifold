@@ -85,6 +85,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   CI uses `actions/upload-artifact` 7.0.2. The client stays on ESLint 9 because `eslint-plugin-react` does not yet
   support ESLint 10.
 
+### Security
+
+- `ws` raised to 8.23 everywhere (GHSA-37g9-w4hg-h9qr, memory exhaustion through automatic pong responses), including the copy `mqtt` pins; `cross-spawn` raised in the development tools.
+
+### Maintenance
+
+- The Release workflow can be started by hand from the Actions tab; it releases the version in `package.json` and creates the tag.
+- Dependabot groups minor and patch updates into one pull request per package directory.
+- Updated: undici 8, dotenv 18, framer-motion 14, Vitest 5, protobufjs 8.8, d3-force and d3-zoom 3.0.1, Mermaid 12.4, ESLint 10.16 (mcp), action-gh-release 3.0.5. Express stays on 4: Express 5 fails the browser tests.
+- A historian test waited a fixed 50 ms for a delivery and failed on busy CI machines; it now waits for the delivery itself.
+
 ## [1.1.0] - 2026-11-26
 
 The first public release (1.0.0 below was recorded but never tagged or published).

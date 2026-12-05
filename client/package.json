@@ -20,11 +20,11 @@
     "@tailwindcss/postcss": "^4.3.5",
     "clsx": "^2.1.1",
     "d3-drag": "^3.0.0",
-    "d3-force": "^3.0.0",
+    "d3-force": "^3.0.1",
     "d3-selection": "^3.0.0",
-    "d3-zoom": "^3.0.0",
+    "d3-zoom": "^3.0.1",
     "date-fns": "^4.4.0",
-    "framer-motion": "^11.5.4",
+    "framer-motion": "^14.14.0",
     "lucide-react": "^1.24.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -48,6 +48,9 @@
     "postcss": "^8.5.33",
     "tailwindcss": "^4.3.5",
     "vite": "^8.1.7",
-    "vitest": "^4.1.12"
+    "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "ws": "^8.23.0"
   }
 }
