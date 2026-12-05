@@ -1,4 +1,5 @@
-# Release pipeline: on a v* tag, build and push the Docker image to GHCR,
+# Release pipeline: on a v* tag, or when started by hand from the Actions tab ("Run workflow" on
+# main, which releases the version in package.json as v<version> and creates the tag), build and push the Docker image to GHCR,
 # build the release archives (manifold-<version>.tar.gz / .zip + SHA256SUMS),
 # then create a GitHub Release for the tag with those archives attached.
 name: Release
@@ -7,14 +8,44 @@ on:
   push:
     tags:
       - 'v*'
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
+  # Which tag is being released: the pushed tag, or v<package.json version> for a run started by hand.
+  version:
+    name: Decide the version
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - id: tag
+        run: |
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            tag="$GITHUB_REF_NAME"
+          else
+            if [ "$GITHUB_REF_NAME" != "main" ]; then echo "Start this workflow from main, not $GITHUB_REF_NAME." >&2; exit 1; fi
+            tag="v$(node -p "require('./package.json').version")"
+            if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+              echo "$tag already exists. Raise the version in package.json (see docs/RELEASING.md) before releasing again." >&2; exit 1
+            fi
+          fi
+          case "$tag" in v[0-9]*.[0-9]*.[0-9]*) ;; *) echo "Not a version tag: $tag" >&2; exit 1 ;; esac
+          if [ "$tag" != "v$(node -p "require('./package.json').version")" ]; then
+            echo "Tag $tag does not match the version in package.json." >&2; exit 1
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
   docker-image:
     name: Build and push image to GHCR
     runs-on: ubuntu-latest
+    needs: version
     permissions:
       contents: read
       packages: write
@@ -38,8 +69,8 @@ jobs:
         with:
           images: ghcr.io/${{ github.repository_owner }}/manifold
           tags: |
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
+            type=semver,pattern={{version}},value=${{ needs.version.outputs.tag }}
+            type=semver,pattern={{major}}.{{minor}},value=${{ needs.version.outputs.tag }}
             type=raw,value=latest
 
       - name: Build and push
@@ -59,9 +90,11 @@ jobs:
   github-release:
     name: Create GitHub Release
     runs-on: ubuntu-latest
-    needs: docker-image
+    needs: [version, docker-image]
     permissions:
       contents: write
+    env:
+      TAG: ${{ needs.version.outputs.tag }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -71,16 +104,16 @@ jobs:
       # pull requests is appended either way.
       - name: Pick release notes
         run: |
-          notes="docs/releases/${GITHUB_REF_NAME}.md"
+          notes="docs/releases/${TAG}.md"
           if [ -f "$notes" ]; then
             cp "$notes" "$RUNNER_TEMP/release-notes.md"
           else
             {
-              echo "See [CHANGELOG.md](https://github.com/${GITHUB_REPOSITORY}/blob/${GITHUB_REF_NAME}/CHANGELOG.md) for the full changelog."
+              echo "See [CHANGELOG.md](https://github.com/${GITHUB_REPOSITORY}/blob/${TAG}/CHANGELOG.md) for the full changelog."
               echo
-              echo "Docker image: \`ghcr.io/${GITHUB_REPOSITORY_OWNER}/manifold:${GITHUB_REF_NAME#v}\` (also tagged \`latest\`)."
+              echo "Docker image: \`ghcr.io/${GITHUB_REPOSITORY_OWNER}/manifold:${TAG#v}\` (also tagged \`latest\`)."
               echo
-              echo "Without Docker: download \`manifold-${GITHUB_REF_NAME#v}.tar.gz\` (Linux, macOS) or \`manifold-${GITHUB_REF_NAME#v}.zip\` (Windows) below; it needs only Node.js 20.19 or newer. \`INSTALL.txt\` inside says how to install it as a service. Check the download against \`SHA256SUMS\`."
+              echo "Without Docker: download \`manifold-${TAG#v}.tar.gz\` (Linux, macOS) or \`manifold-${TAG#v}.zip\` (Windows) below; it needs only Node.js 20.19 or newer. \`INSTALL.txt\` inside says how to install it as a service. Check the download against \`SHA256SUMS\`."
             } > "$RUNNER_TEMP/release-notes.md"
           fi
 
@@ -97,8 +130,10 @@ jobs:
         run: node scripts/verify-release-bundle.mjs "$RUNNER_TEMP/release"
 
       - name: Create release
-        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:
+          tag_name: ${{ needs.version.outputs.tag }}
+          target_commitish: ${{ github.sha }}
           generate_release_notes: true
           body_path: ${{ runner.temp }}/release-notes.md
           files: |
