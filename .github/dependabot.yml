@@ -5,6 +5,10 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    ignore:
+      # Express 5 fails the browser tests; moving to it needs its own change.
+      - dependency-name: express
+        update-types: [version-update:semver-major]
     groups:
       minor-and-patch:
         update-types: [minor, patch]
@@ -13,6 +17,13 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    ignore:
+      # The graph imports each icon's raw node from lucide-react's internal files; newer versions no
+      # longer export it (the build fails). Held at 1.24.0 until curatedIcons.js stops using internals.
+      - dependency-name: lucide-react
+      # eslint-plugin-react does not run on ESLint 10 yet.
+      - dependency-name: eslint
+        update-types: [version-update:semver-major]
     groups:
       minor-and-patch:
         update-types: [minor, patch]
