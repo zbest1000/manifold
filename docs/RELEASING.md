@@ -135,18 +135,12 @@ the server against **real** EMQX, InfluxDB, TimescaleDB and Timebase
 
 ### Still assumed — verify when you have the environment
 
-- **The release pipeline itself.** `release.yml` and the root `Dockerfile` have
-  never executed end-to-end (the development environment had no Docker daemon
-  and no tag-push permission). The first `v1.1.0` tag is the real test. Since
-  1.0.0 the workflow's actions were upgraded and every action is pinned to a
-  commit SHA, which has not been exercised on a tag either. If the image build
-  fails, start with the `npm ci` steps and the `/app/server` +
-  `/app/client/dist` layout. After the image is pushed, run it with a token
-  (`-e MANIFOLD_AUTH_TOKEN=...`): without one the server binds loopback inside
-  the container and the published port reaches nothing. The image now installs
-  `tini` with `apt-get` and checks health on `/ready`; neither has been built.
-  The release archives were built and verified locally with the same two
-  scripts the workflow runs; attaching them to a release has not run.
+- **The published image and archives on a real machine.** The release workflow ran end to end for
+  `v1.1.0` (started by hand from the Actions tab): the image was pushed to GHCR, the archives were
+  built, verified and attached, and the downloaded archives match `SHA256SUMS`. Starting the release
+  by pushing a tag has not been used. Nobody has yet run the published image or installed from the
+  published archives on a real machine. Run the image with a token (`-e MANIFOLD_AUTH_TOKEN=...`):
+  without one the server binds loopback inside the container and the published port reaches nothing.
 - **The service installers on their target systems**: `service/windows/` on
   Windows, `service/macos/` on macOS, `service/linux/install.sh` under a real
   systemd, and `service/docker/compose.yml` with a Docker daemon

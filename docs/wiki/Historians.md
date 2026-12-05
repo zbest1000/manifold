@@ -68,7 +68,7 @@ Under `MANIFOLD_DATA_DIR/outbox/`, per historian:
 | `<id>.<seq>.seg` | append-only JSONL segments, one point per line, rotated at 4 MiB |
 | `<id>.cursor` | how many bytes of the oldest segment are already delivered; written atomically (temp file, fsync, rename), so a crash re-sends at most a batch (**at-least-once**) and never loses or half-writes the spill |
 | `<id>.deadletter.jsonl` | permanently rejected points (capped at 5 MiB) |
-| `<id>.jsonl` | **legacy** single-file spill from 1.0.0: read first, never appended to, so upgrading needs no conversion |
+| `<id>.jsonl` | **legacy** single-file spill written by builds from before the first release: read first, never appended to, so upgrading needs no conversion |
 
 > 💡 **Choosing a drop policy:** *newest* (default) preserves the beginning of
 > an outage — useful for post-mortems. *Oldest* keeps the freshest data —

@@ -74,7 +74,7 @@ flowchart LR
   **Source missing** when the device, profile, OPC UA connection or broker the mapping reads
   from was deleted, with how to fix it. A **Clear orphaned retained topics** button sits above
   the table (see [Retain, and what is cleaned up](#retain-and-what-is-cleaned-up)).
-- Configuration from 1.0.0, where MQTT topic selections became pipeline routes, gets a banner
+- Configuration made by a build from before the first release, where MQTT topic selections became pipeline routes, gets a banner
   that offers to **Review** those routes and turn each into a mapping (see
   [MQTT topics as a source](#mqtt-topics-as-a-source)).
 
@@ -432,7 +432,7 @@ or every topic under a filter, picking up topics that appear later (at most 2000
 - **Hot path.** MQTT-source mappings ride the coalesced message tap: one map lookup per message
   on a broker some mapping reads, indexes compiled per configuration revision, a new topic
   tested once against the filters and then remembered (bounded).
-- **Routes made by 1.0.0.** Topic selections used to compile to pipeline routes; those keep
+- **Routes made before the first release.** Topic selections used to compile to pipeline routes; those keep
   working. The Mappings tab's **Review** banner shows each route, the equivalent mapping and what
   changes; **Create mapping** asks for confirmation and then disables (default) or deletes the
   route. Only routes with exactly that shape are offered (`GET /api/tags/bindings/migrations`,
