@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Maintenance
+
+- Updated: helmet 8, mqtt 5.17, node-opcua 2.189, socket.io 4.8.4, Vite 8.4, three 0.187, Playwright 1.65.2 and other
+  minor and patch versions; actions/setup-node 7.2. Held back: lucide-react (newer versions break the graph's icon
+  import), ESLint 10 in the client (its React plugin does not support it yet) and Express 5.
+
 ## [1.1.0] - 2026-12-05
 
 The first public release. Everything in Manifold is new in this version, so this entry describes what it
