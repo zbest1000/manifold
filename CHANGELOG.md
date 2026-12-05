@@ -7,96 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Added
-
-- **Install guide for first-time installers** ([docs/wiki/Install-Guide.md](docs/wiki/Install-Guide.md)): one page that
-  starts before the first command (what you need, where to put the computer on the network, which of the five
-  ways to install), then Node.js, which release file to download and what not to download, unpacking, the access
-  token, numbered steps with the expected output for Linux, Windows, macOS, Docker Compose and `bin/manifold`,
-  opening it in a browser, the reboot test, where every file lives, backup, upgrade, uninstall, and a table of
-  what to do for each message. Eight original drawings (`docs/wiki/images/install/*.svg`) follow the light or dark
-  colour scheme by themselves on GitHub and the wiki; the website puts them inline so they also follow its theme
-  switch, and its build fails on a drawing that loads anything, runs script or lacks a title and description.
-  `INSTALL.txt` in the release archive now points to the guide.
-- The website is generated from the repository on every change to `main` and after each release: a landing page
-  built from marked README sections, `package.json`, the newest release notes and the MCP tool count, and every
-  wiki page plus the architecture, security, changelog, known issues, releasing, design and release-notes documents
-  as searchable docs pages with rendered diagrams. The build, also run in CI on pull requests, fails on broken
-  links or anchors, missing README markers or images, Mermaid that does not parse, and oversized pages.
-- **Release archives for installing without Docker**: `manifold-<version>.tar.gz` (Linux, macOS) and
-  `manifold-<version>.zip` (Windows) with `SHA256SUMS`, built by `scripts/package-release.mjs` and attached to
-  every GitHub Release. Each holds the server with its production dependencies, the built UI, launchers, service
-  files, `manifold.env.example` and `INSTALL.txt`, and needs only Node.js 20.19 or newer. CI builds the archive on
-  every pull request, unpacks it outside the checkout, starts it, reads a device through it and stops it.
-- **Run as a service** (`service/`): a systemd unit and `install.sh` (install, upgrade, uninstall, dry run;
-  generates a token), a production `compose.yml`, a Windows scheduled task with a restarting supervisor
-  (`install.ps1`, not yet tested on Windows) and a launchd daemon (not yet tested on macOS).
-- `bin/manifold` and `bin\manifold.cmd`: check the Node.js version, load `manifold.env`, start the server;
-  `--version`, `--check` (data directory, lock, configuration, port, UI) and `--print-token-help`.
-- `GET /ready`: readiness for service managers and orchestrators (200 once the stores are loaded and the listener
-  is up, 503 while stopping); no token needed. The Docker image's health check uses it.
-- `POST /api/devices/hosts/:hostId/resume` and a **Restart** button on the Devices page restart a driver host
-  parked after a crash loop; parked hosts are listed on the Overview under Needs attention.
-- `/metrics`: `manifold_event_loop_lag_seconds` and `manifold_event_loop_slow_windows_total`, with a warning in the
-  log when the lag passes `MANIFOLD_EVENT_LOOP_WARN_MS` (1000 ms).
-- New settings: `MANIFOLD_SHUTDOWN_TIMEOUT_MS`, `MANIFOLD_CRASH_FLUSH_MS`, `MANIFOLD_EVENT_LOOP_WARN_MS`,
-  `MANIFOLD_DRIVER_MAX_HEAP_MB`, and for the launchers `MANIFOLD_ENV_FILE` and `MANIFOLD_NODE`.
-
-### Changed
-
-- **Graceful shutdown in bounded time.** SIGTERM/SIGINT stop accepting, stop the engines and the driver processes,
-  write every store and exit 0 within `MANIFOLD_SHUTDOWN_TIMEOUT_MS` (10 s); a second signal or the timeout exits 2.
-  Historian points still in memory are written to the spill files instead of being dropped.
-- **One crash policy.** An uncaught exception or unhandled rejection is logged with its stack, durable state is
-  flushed (bounded) and the process exits 1 for the service manager to restart. Listen and start-up errors print
-  one line and exit with a distinct code (3 port in use, 4 cannot bind, 5 data directory, 6 locked, 7 damaged
-  configuration); the codes are in [Operations](docs/wiki/Operations.md#exit-codes).
-- **A damaged `profiles.json` is never replaced by an empty configuration.** It is kept as
-  `profiles.json.corrupt-<timestamp>` and the newest valid backup is restored (now also `profiles.json.bak`, the
-  previous version, rewritten on every save), reported in the log, in `GET /api/system/status` and on the
-  Overview. With no valid backup the server refuses to start (exit 7) instead of starting empty.
-- **A configuration change is on disk before it is acknowledged.** Mutating requests are answered after the
-  configuration is written and fsynced; when that write fails (disk full), the answer is 503 `not-persisted`
-  instead of 2xx.
-- **One Manifold per data directory**: a second instance on the same directory refuses to start (exit 6); a lock
-  left by a killed process is taken over automatically.
-- Every whole-file store (history snapshot, retained ledger, outbox cursor and dead letters) is replaced with
-  temp file, fsync, rename and directory fsync; recordings and the audit log start a new line after a torn one;
-  leftover temp files are removed at start.
-- Each device-driver process has a heap cap (`MANIFOLD_DRIVER_MAX_HEAP_MB`, 512 MiB), so a leaking driver is
-  restarted instead of exhausting the machine.
-- The Docker image runs `tini` as PID 1.
-- Without a token the start-up message says exactly how to create one and where to put it (the server still
-  answers on localhost only).
-- dotenv no longer prints a banner at every start.
-
-### Fixed
-
-- A data directory on a file system that refuses new directories (for example a path under `/proc`) made the server hang at start without a message; it now exits with code 5 and says why.
-- `engines` in `package.json` now says Node.js 20.19 or newer, the same as the launcher, the installers and the README.
-- One `POST /api/historians` with the id `__proto__` ended the process: the route re-throws an unexpected error
-  after an `await`, and Express 4 dropped the rejected promise, so it became an unhandled rejection. A rejection in
-  any route now answers 500.
-- A Socket.IO event with `null` instead of an object (for example `subscribe-topic`) ended the process. Socket
-  handlers now answer a malformed packet with `error-message`.
-
-- Dependencies: `pg` 8.23.1, `zustand` 5.1.0, `react` and `react-dom` 19.3.1, `@playwright/test` 1.65.1, and the
-  server's test tooling (`aedes` 1.2.0, `socket.io-client` 4.8.4, `node-opcua` and `node-opcua-client` 2.188.1);
-  CI uses `actions/upload-artifact` 7.0.2. The client stays on ESLint 9 because `eslint-plugin-react` does not yet
-  support ESLint 10.
-
-### Security
-
-- `ws` raised to 8.23 everywhere (GHSA-37g9-w4hg-h9qr, memory exhaustion through automatic pong responses), including the copy `mqtt` pins; `cross-spawn` raised in the development tools.
-
-### Maintenance
-
-- The Release workflow can be started by hand from the Actions tab; it releases the version in `package.json` and creates the tag.
-- Dependabot groups minor and patch updates into one pull request per package directory.
-- Updated: undici 8, dotenv 18, framer-motion 14, Vitest 5, protobufjs 8.8, d3-force and d3-zoom 3.0.1, Mermaid 12.4, ESLint 10.16 (mcp), action-gh-release 3.0.5. Express stays on 4: Express 5 fails the browser tests.
-- A historian test waited a fixed 50 ms for a delivery and failed on busy CI machines; it now waits for the delivery itself.
-
-## [1.1.0] - 2026-11-26
+## [1.1.0] - 2026-12-05
 
 The first public release (1.0.0 below was recorded but never tagged or published).
 
@@ -156,6 +67,41 @@ Behaviour that changes for someone upgrading from 1.0.0. Each item is detailed u
 - **The UI was redesigned**: routes are unchanged; graph style presets are now Standard, Schematic and Monochrome.
 
 ### Added
+
+#### Running as a service, crash resistance, install guide and release files
+
+- **Install guide for first-time installers** ([docs/wiki/Install-Guide.md](docs/wiki/Install-Guide.md)): one page that
+  starts before the first command (what you need, where to put the computer on the network, which of the five
+  ways to install), then Node.js, which release file to download and what not to download, unpacking, the access
+  token, numbered steps with the expected output for Linux, Windows, macOS, Docker Compose and `bin/manifold`,
+  opening it in a browser, the reboot test, where every file lives, backup, upgrade, uninstall, and a table of
+  what to do for each message. Eight original drawings (`docs/wiki/images/install/*.svg`) follow the light or dark
+  colour scheme by themselves on GitHub and the wiki; the website puts them inline so they also follow its theme
+  switch, and its build fails on a drawing that loads anything, runs script or lacks a title and description.
+  `INSTALL.txt` in the release archive now points to the guide.
+- The website is generated from the repository on every change to `main` and after each release: a landing page
+  built from marked README sections, `package.json`, the newest release notes and the MCP tool count, and every
+  wiki page plus the architecture, security, changelog, known issues, releasing, design and release-notes documents
+  as searchable docs pages with rendered diagrams. The build, also run in CI on pull requests, fails on broken
+  links or anchors, missing README markers or images, Mermaid that does not parse, and oversized pages.
+- **Release archives for installing without Docker**: `manifold-<version>.tar.gz` (Linux, macOS) and
+  `manifold-<version>.zip` (Windows) with `SHA256SUMS`, built by `scripts/package-release.mjs` and attached to
+  every GitHub Release. Each holds the server with its production dependencies, the built UI, launchers, service
+  files, `manifold.env.example` and `INSTALL.txt`, and needs only Node.js 20.19 or newer. CI builds the archive on
+  every pull request, unpacks it outside the checkout, starts it, reads a device through it and stops it.
+- **Run as a service** (`service/`): a systemd unit and `install.sh` (install, upgrade, uninstall, dry run;
+  generates a token), a production `compose.yml`, a Windows scheduled task with a restarting supervisor
+  (`install.ps1`, not yet tested on Windows) and a launchd daemon (not yet tested on macOS).
+- `bin/manifold` and `bin\manifold.cmd`: check the Node.js version, load `manifold.env`, start the server;
+  `--version`, `--check` (data directory, lock, configuration, port, UI) and `--print-token-help`.
+- `GET /ready`: readiness for service managers and orchestrators (200 once the stores are loaded and the listener
+  is up, 503 while stopping); no token needed. The Docker image's health check uses it.
+- `POST /api/devices/hosts/:hostId/resume` and a **Restart** button on the Devices page restart a driver host
+  parked after a crash loop; parked hosts are listed on the Overview under Needs attention.
+- `/metrics`: `manifold_event_loop_lag_seconds` and `manifold_event_loop_slow_windows_total`, with a warning in the
+  log when the lag passes `MANIFOLD_EVENT_LOOP_WARN_MS` (1000 ms).
+- New settings: `MANIFOLD_SHUTDOWN_TIMEOUT_MS`, `MANIFOLD_CRASH_FLUSH_MS`, `MANIFOLD_EVENT_LOOP_WARN_MS`,
+  `MANIFOLD_DRIVER_MAX_HEAP_MB`, and for the launchers `MANIFOLD_ENV_FILE` and `MANIFOLD_NODE`.
 
 #### Drivers and devices
 
@@ -575,6 +521,32 @@ Behaviour that changes for someone upgrading from 1.0.0. Each item is detailed u
 
 ### Changed
 
+- **Graceful shutdown in bounded time.** SIGTERM/SIGINT stop accepting, stop the engines and the driver processes,
+  write every store and exit 0 within `MANIFOLD_SHUTDOWN_TIMEOUT_MS` (10 s); a second signal or the timeout exits 2.
+  Historian points still in memory are written to the spill files instead of being dropped.
+- **One crash policy.** An uncaught exception or unhandled rejection is logged with its stack, durable state is
+  flushed (bounded) and the process exits 1 for the service manager to restart. Listen and start-up errors print
+  one line and exit with a distinct code (3 port in use, 4 cannot bind, 5 data directory, 6 locked, 7 damaged
+  configuration); the codes are in [Operations](docs/wiki/Operations.md#exit-codes).
+- **A damaged `profiles.json` is never replaced by an empty configuration.** It is kept as
+  `profiles.json.corrupt-<timestamp>` and the newest valid backup is restored (now also `profiles.json.bak`, the
+  previous version, rewritten on every save), reported in the log, in `GET /api/system/status` and on the
+  Overview. With no valid backup the server refuses to start (exit 7) instead of starting empty.
+- **A configuration change is on disk before it is acknowledged.** Mutating requests are answered after the
+  configuration is written and fsynced; when that write fails (disk full), the answer is 503 `not-persisted`
+  instead of 2xx.
+- **One Manifold per data directory**: a second instance on the same directory refuses to start (exit 6); a lock
+  left by a killed process is taken over automatically.
+- Every whole-file store (history snapshot, retained ledger, outbox cursor and dead letters) is replaced with
+  temp file, fsync, rename and directory fsync; recordings and the audit log start a new line after a torn one;
+  leftover temp files are removed at start.
+- Each device-driver process has a heap cap (`MANIFOLD_DRIVER_MAX_HEAP_MB`, 512 MiB), so a leaking driver is
+  restarted instead of exhausting the machine.
+- The Docker image runs `tini` as PID 1.
+- Without a token the start-up message says exactly how to create one and where to put it (the server still
+  answers on localhost only).
+- dotenv no longer prints a banner at every start.
+
 #### Drivers and devices
 
 - **A device saved without limits runs with its driver's default limits** (`describe().limits`), not the runtime's
@@ -707,6 +679,19 @@ Behaviour that changes for someone upgrading from 1.0.0. Each item is detailed u
   `NODE_ENV=production`).
 
 ### Fixed
+
+- A data directory on a file system that refuses new directories (for example a path under `/proc`) made the server hang at start without a message; it now exits with code 5 and says why.
+- `engines` in `package.json` now says Node.js 20.19 or newer, the same as the launcher, the installers and the README.
+- One `POST /api/historians` with the id `__proto__` ended the process: the route re-throws an unexpected error
+  after an `await`, and Express 4 dropped the rejected promise, so it became an unhandled rejection. A rejection in
+  any route now answers 500.
+- A Socket.IO event with `null` instead of an object (for example `subscribe-topic`) ended the process. Socket
+  handlers now answer a malformed packet with `error-message`.
+
+- Dependencies: `pg` 8.23.1, `zustand` 5.1.0, `react` and `react-dom` 19.3.1, `@playwright/test` 1.65.1, and the
+  server's test tooling (`aedes` 1.2.0, `socket.io-client` 4.8.4, `node-opcua` and `node-opcua-client` 2.188.1);
+  CI uses `actions/upload-artifact` 7.0.2. The client stays on ESLint 9 because `eslint-plugin-react` does not yet
+  support ESLint 10.
 
 - **Topics graph: a drag no longer drops when data changes underneath it.** A new topic arriving mid-drag rebuilt the
   layout with fresh node objects, so the node stopped following the pointer and lost its pin; and a refresh in the
@@ -895,6 +880,8 @@ Behaviour that changes for someone upgrading from 1.0.0. Each item is detailed u
 
 ### Security
 
+- `ws` raised to 8.23 everywhere (GHSA-37g9-w4hg-h9qr, memory exhaustion through automatic pong responses), including the copy `mqtt` pins; `cross-spawn` raised in the development tools.
+
 - **A stored secret no longer follows an address change** (medium). Editing a broker, the broker admin API URL,
   a historian, an OPC UA connection or a device and changing its scheme, host or port while leaving the password
   blank kept the stored secret, so an admin token could point the connection at its own server and receive a
@@ -983,6 +970,13 @@ Behaviour that changes for someone upgrading from 1.0.0. Each item is detailed u
   commands) cannot encode anything else; BACnet/IP, SNMP v1/v2c, plain CoAP and the bridge servers do not
   authenticate the client either. Stored device secrets are answered as `null` by every API call. IoT detection never
   publishes, and the broker canary publishes only when turned on for a broker.
+
+### Maintenance
+
+- The Release workflow can be started by hand from the Actions tab; it releases the version in `package.json` and creates the tag.
+- Dependabot groups minor and patch updates into one pull request per package directory.
+- Updated: undici 8, dotenv 18, framer-motion 14, Vitest 5, protobufjs 8.8, d3-force and d3-zoom 3.0.1, Mermaid 12.4, ESLint 10.16 (mcp), action-gh-release 3.0.5. Express stays on 4: Express 5 fails the browser tests.
+- A historian test waited a fixed 50 ms for a delivery and failed on busy CI machines; it now waits for the delivery itself.
 
 ### Known issues
 
