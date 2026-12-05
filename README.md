@@ -243,7 +243,7 @@ The two tables list every `MANIFOLD_*`, `PORT` and `CLIENT_URL` variable that `g
 
 </details>
 
-Limits and their settings are explained in [Operations: limits](docs/wiki/Operations.md#limits-that-protect-the-server). Upgrading from 1.0.0? Read the [upgrade notes](CHANGELOG.md#upgrade-notes) in the changelog.
+Limits and their settings are explained in [Operations: limits](docs/wiki/Operations.md#limits-that-protect-the-server).
 
 ## MCP server
 

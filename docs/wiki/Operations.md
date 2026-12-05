@@ -361,13 +361,6 @@ Two optional read-outs per MQTT broker, both described in [Broker setup](Broker-
   made while Manifold was down is cleaned up once the broker is connected (at most 20,000
   recorded topics per broker; [details](Mapping-to-the-UNS#retain-and-what-is-cleaned-up)).
 
-## Upgrade notes: behaviour changes an operator must know
-
-Upgrading from 1.0.0? The behaviour changes that can break a script, a bookmark or a deployment
-(auth that fails closed, secrets that must be re-entered when an address changes, the `device-values`
-event shape, stricter validation, the egress guard on webhooks and devices, and more) are listed once,
-in the [CHANGELOG's upgrade notes](https://github.com/zbest1000/manifold/blob/main/CHANGELOG.md#upgrade-notes).
-
 ## Limits that protect the server
 
 | Limit | Default | Setting | When it is reached |
