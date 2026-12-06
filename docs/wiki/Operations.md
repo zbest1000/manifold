@@ -180,6 +180,102 @@ request). Otherwise they are connections an admin configures by hand, and
 an admin can point them anywhere else the server can reach. Treat admin tokens
 accordingly, and use network policy for these.
 
+### Behind a proxy
+
+On a network where the only way out is an HTTP proxy, a broker or historian in the cloud shows
+*cannot connect* (a timeout, or a name that does not resolve) until Manifold is told about the proxy.
+Three settings, read once at start (a change needs a restart):
+
+| Setting | Meaning |
+|---|---|
+| `MANIFOLD_PROXY` | The proxy: `http://host:port`, `http://user:password@host:port`, or `https://...` when the proxy itself is reached over TLS. The port defaults to 80 / 443. A character in the user name or password that has a meaning in a URL (`@ : / # ? %`) is written percent-encoded (`@` is `%40`). Empty or unset: no proxy, everything connects directly |
+| `MANIFOLD_NO_PROXY` | Comma-separated targets that connect directly even though they are public: a host name (covers its subdomains too), `.example.com` or `*.example.com` (subdomains), an IP address, or an IPv4 range such as `10.20.0.0/16` |
+| `MANIFOLD_PROXY_CA` | Path of a PEM file with the certificate authority that signed an `https://` proxy's certificate, when it is a private one. The file is read at start |
+
+Manifold opens a tunnel through the proxy with HTTP `CONNECT` and then speaks the usual protocol
+(MQTT, TLS, HTTP, PostgreSQL) inside it, so TLS certificates are still checked against the broker or
+historian, not the proxy. Authentication is **Basic** (user name and password). SOCKS proxies,
+NTLM/Kerberos (Negotiate) authentication and proxy auto-configuration (PAC) files are not supported.
+
+`HTTPS_PROXY`, `HTTP_PROXY` and `NO_PROXY` are **not read**. They are often set machine-wide for
+other programs, and honouring them would silently change where an existing installation's
+connections go. When one of them is set and `MANIFOLD_PROXY` is not, the log says so at start.
+
+**What goes where.** A proxy changes the route of connections to *public* addresses only:
+
+| Connection | With `MANIFOLD_PROXY` set |
+|---|---|
+| MQTT brokers (`mqtt`, `mqtts`, `ws`, `wss`) | through the proxy |
+| Historians: InfluxDB and Timebase (HTTP/HTTPS), TimescaleDB/PostgreSQL | through the proxy |
+| Alert webhooks; i3X, CESMII and broker admin API requests | through the proxy (every redirect hop is routed and checked again) |
+| URL devices: HTTP/JSON, MTConnect, Matter server, Z-Wave JS | through the proxy |
+| OPC UA | **always direct.** The OPC UA client library opens its own socket and cannot be given a tunnel. An OPC UA server that is only reachable through the proxy does not connect; the connection shows a note saying so |
+| Modbus TCP, S7, EtherNet/IP | always direct (fieldbus devices are on the plant network) |
+| SNMP, BACnet/IP, CoAP | always direct (UDP cannot go through an HTTP proxy) |
+| Discovery scans | always direct |
+| Loopback and private (LAN) addresses, `localhost`, and everything on the no-proxy list | always direct, with exactly the checks described above |
+
+How a target is sorted: an IP address by its range; a host name is resolved on the Manifold machine
+first. A name that resolves to public addresses only goes through the proxy (the proxy is given the
+*name*, and resolves it again itself). A name with a private or loopback address connects directly,
+as without a proxy. A name the machine cannot resolve is handed to the proxy, because on such
+networks only the proxy can resolve public names. Link-local and cloud-metadata targets, by address
+or by name, are refused before the proxy is contacted, as they are without one.
+
+**Where to see it.** The start-up log has a `[proxy]` line with the proxy (password shown as
+`***`) and the no-proxy list. **Health** shows an *Outbound proxy* section with what goes through it
+and what stays direct, and `GET /api/system/status` has the same under `outboundProxy`. A broker
+that is tunnelled shows *Route: via proxy host:port* in its security posture. The password is never
+shown, logged or exported.
+
+**When it fails**, the error names the hop:
+
+| Error on the connection | Meaning |
+|---|---|
+| `proxy host:port is unreachable (...); no tunnel to target:port` | The proxy itself cannot be reached: wrong address or port, or a firewall |
+| `proxy host:port did not open the tunnel to target:port within 15000 ms` | The proxy accepted the connection and then said nothing |
+| `proxy host:port: the TLS connection to the proxy itself failed (...)` | An `https://` proxy whose certificate is not trusted: set `MANIFOLD_PROXY_CA` |
+| `proxy host:port did not answer the tunnel request ... with HTTP` | Something other than an HTTP proxy listens there (a SOCKS proxy, for example) |
+| `proxy host:port refused the tunnel to target:port: 407 ...` | The proxy wants a user name and password, or rejects the ones in `MANIFOLD_PROXY` |
+| `proxy host:port refused the tunnel to target:port: 403 ...` | The proxy's policy does not allow that host or port. Many proxies allow `CONNECT` to port 443 only: use `wss` or `mqtts` on 443 if the broker offers it, or ask for the port to be allowed |
+| `proxy host:port refused the tunnel to target:port: 502 ...` (also 503, 504) | The proxy could not resolve or reach the target |
+| `proxy host:port closed the connection before the tunnel ... was open`, or `the connection to target:port through proxy host:port was closed ...` | The proxy dropped the connection, before or after the tunnel was open |
+| `... (through proxy host:port)` after another error | The tunnel was open; the broker or historian itself failed (TLS, credentials, protocol) |
+
+A malformed setting stops the start with one `[manifold] FATAL:` line and exit code 9; the value is
+not printed, because it may contain the password.
+
+**Examples.**
+
+Linux service (`/etc/manifold/manifold.env`, then `sudo systemctl restart manifold`), and the same
+lines in `manifold.env` next to `bin/` for a manual start:
+
+```
+MANIFOLD_PROXY=http://plant:s3cret@proxy.corp.example:3128
+MANIFOLD_NO_PROXY=historian.corp.example,.plant.example,10.20.0.0/16
+```
+
+Docker (`service/docker/.env`, then `docker compose up -d`): the same two lines; compose passes
+everything in `.env` to the container. For `MANIFOLD_PROXY_CA`, mount the file and give the path
+inside the container:
+
+```yaml
+    volumes:
+      - ./proxy-ca.pem:/etc/manifold/proxy-ca.pem:ro
+```
+```
+MANIFOLD_PROXY=https://proxy.corp.example:3129
+MANIFOLD_PROXY_CA=/etc/manifold/proxy-ca.pem
+```
+
+Windows (`C:\ProgramData\Manifold\manifold.env`, then restart the scheduled task or service): the
+same lines as on Linux. A path for `MANIFOLD_PROXY_CA` is written as it is, for example
+`MANIFOLD_PROXY_CA=C:\ProgramData\Manifold\proxy-ca.pem`.
+
+The proxy sees which host and port each tunnel goes to, and sees the content of unencrypted
+protocols (`mqtt`, `ws`, `http`); use the TLS variants. See [SECURITY](https://github.com/zbest1000/manifold/blob/main/SECURITY.md)
+for what the proxy is trusted with.
+
 ### Stored secrets and address changes
 
 Passwords, tokens and community strings are never sent back to the browser, so an editor
@@ -598,8 +694,9 @@ Every service manager above restarts on any exit; the code says why it stopped.
 | 6 | another Manifold is using the data directory |
 | 7 | `profiles.json` is damaged and no backup could be restored |
 | 8 | Node.js missing or older than 20.19 (`bin/manifold`) |
+| 9 | a setting is malformed: `MANIFOLD_PROXY`, `MANIFOLD_NO_PROXY` or `MANIFOLD_PROXY_CA` ([Behind a proxy](#behind-a-proxy)) |
 
-Codes 3 to 7 print one line starting `[manifold] FATAL:` that says what to do; code 8 comes from the
+Codes 3 to 7 and 9 print one line starting `[manifold] FATAL:` that says what to do; code 8 comes from the
 launcher, which prints `manifold: Node.js was not found ...` or `manifold: Node.js ... is too old ...`.
 The [Install guide](Install-Guide#11-if-something-goes-wrong) lists each message with what to do about it.
 

@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Outbound proxy.** Set `MANIFOLD_PROXY` (`http://[user:password@]host:port`, or `https://`) and cloud MQTT
+  brokers (all four transports), historians, alert webhooks and HTTP/JSON, MTConnect, Matter and Z-Wave JS devices
+  connect through the corporate HTTP proxy. `MANIFOLD_NO_PROXY` lists exceptions and `MANIFOLD_PROXY_CA` a private
+  CA for an `https://` proxy. LAN and localhost targets, OPC UA, fieldbus and UDP drivers stay direct. Health shows
+  the proxy and what uses it, and errors say whether the proxy or the target failed. See
+  [Operations: Behind a proxy](docs/wiki/Operations.md#behind-a-proxy).
+
+### Fixed
+
+- An InfluxDB or Timebase historian over HTTPS with *Verify TLS certificate* off or a custom CA failed every
+  request with `fetch failed`.
+
 ### Maintenance
 
 - Updated: helmet 8, mqtt 5.17, node-opcua 2.189, socket.io 4.8.4, Vite 8.4, three 0.187, Playwright 1.65.2 and other

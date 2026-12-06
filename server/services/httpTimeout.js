@@ -16,10 +16,18 @@ function originOf(url) {
   }
 }
 
+// A request that carries a dispatcher (an undici Agent built by the caller: custom CA, relaxed
+// verification, outbound proxy) must be sent by the SAME undici that built the Agent. Node's
+// built-in fetch is a different undici version, and handing it an Agent of the installed package
+// fails every request with "fetch failed" (cause: "invalid onRequestStart method").
+function fetchFor(options) {
+  return options && options.dispatcher ? require('undici').fetch : fetch;
+}
+
 async function fetchWithTimeout(url, options = {}, timeoutMs = DEFAULT_TIMEOUT_MS) {
   const signal = AbortSignal.timeout(timeoutMs);
   try {
-    return await fetch(url, { ...options, signal });
+    return await fetchFor(options)(url, { ...options, signal });
   } catch (error) {
     if (error.name === 'TimeoutError' || error.name === 'AbortError') {
       // Name the origin only: a URL's path and query can be the credential (webhook paths, ?token=).

@@ -3,7 +3,25 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { randomUUID: uuidv4 } = require('crypto');
-const { assertNotLinkLocal } = require('./egressGuard');
+const { assertNotLinkLocal, hostFromTarget } = require('./egressGuard');
+const outboundProxy = require('./outboundProxy');
+
+/**
+ * OPC UA does not use the outbound proxy: the client library opens its own TCP socket and offers
+ * no way to hand it a tunnel. When a proxy is configured and this endpoint is one that would have
+ * gone through it (a public address, or a name that does not resolve here), say so, because a
+ * direct attempt is then likely to fail. Null otherwise, and always null without a proxy.
+ */
+async function directOnlyNote(endpointUrl, router = outboundProxy.router()) {
+  if (!router.enabled) return null;
+  try {
+    const decision = await router.route(hostFromTarget(String(endpointUrl).replace(/^opc\.tcp:/i, 'http:')));
+    if (decision.via !== 'proxy') return null;
+  } catch {
+    return null; // refused targets are reported by the link-local check
+  }
+  return `OPC UA does not use the outbound proxy (${router.config.hostPort}); this server is contacted directly`;
+}
 const {
   OPCUAClient,
   MessageSecurityMode,
@@ -448,6 +466,8 @@ class OpcuaManager extends EventEmitter {
       lastError: null,
       monitoredCount: 0
     };
+    const proxyNote = await directOnlyNote(config.endpointUrl);
+    if (proxyNote) info.proxyNote = proxyNote;
 
     const entry = {
       config,
@@ -487,6 +507,7 @@ class OpcuaManager extends EventEmitter {
       return { connectionId, status: 'connected', endpointUrl: config.endpointUrl };
     } catch (rawError) {
       const error = this._explain(entry, rawError);
+      if (info.proxyNote && !error.message.includes(info.proxyNote)) error.message = `${error.message} (${info.proxyNote})`;
       info.lastError = error.message;
       // `initial`: the first attempt of an unsupervised connect, whose HTTP caller reports the error itself.
       this.io.emit('opcua-error', { connectionId, error: error.message, initial: !supervise });
@@ -1527,3 +1548,4 @@ OpcuaManager.toPlainValue = toPlainValue;
 OpcuaManager.explainError = explainError;
 OpcuaManager.checkEndpointUrl = checkEndpointUrl;
 module.exports = OpcuaManager;
+module.exports.directOnlyNote = directOnlyNote;

@@ -46,7 +46,10 @@ function boot(env) {
           port: Number(m[1]),
           stop: () =>
             new Promise((r) => {
-              child.once('exit', r);
+              child.once('exit', () => {
+                fs.rmSync(dir, { recursive: true, force: true });
+                r();
+              });
               child.kill('SIGKILL');
             })
         });

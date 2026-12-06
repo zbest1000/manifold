@@ -3,6 +3,7 @@ import { RefreshCw } from 'lucide-react';
 import clsx from 'clsx';
 import { api } from '@/lib/api';
 import { storageAttention } from '@/lib/attention';
+import { proxyView } from '@/lib/outboundProxy';
 import PageHeader from '@/components/PageHeader';
 import { Banner, Button, Dialog, Skeleton, StatGroup, StatusDot, StatusText } from '@/components/ui';
 import { Sparkline, TimeSeriesChart } from '@/components/charts';
@@ -214,6 +215,56 @@ function StorageBanner({ issues }) {
   );
 }
 
+// Outbound proxy (MANIFOLD_PROXY on the server), only when one is in use: which proxy, which kinds
+// of connection go through it and which stay direct. The server never sends the password.
+function OutboundProxySection({ view }) {
+  if (!view) return null;
+  return (
+    <section aria-labelledby="sys-outbound-proxy" data-testid="outbound-proxy">
+      <div className="mb-2 flex items-center justify-between gap-3">
+        <h2 id="sys-outbound-proxy" className="text-sm font-medium text-fg">
+          Outbound proxy
+        </h2>
+        <StatusText tone="neutral">In use</StatusText>
+      </div>
+      <div className="rounded-lg border border-line bg-panel px-4 py-3 text-sm">
+        <p className="text-fg">
+          Connections to public addresses go through <span className="mono break-all">{view.address}</span>.
+        </p>
+        <p className="mt-1 text-xs text-muted">
+          Proxy authentication: {view.authentication}. Set with MANIFOLD_PROXY on the server; a change needs a restart.
+        </p>
+        <div className="mt-3 grid gap-4 sm:grid-cols-2">
+          <div>
+            <h3 className="text-xs font-medium text-muted">Through the proxy</h3>
+            <ul className="mt-1 space-y-1 text-fg" data-testid="proxy-proxied">
+              {view.proxied.map((k) => (
+                <li key={k}>{k}</li>
+              ))}
+            </ul>
+          </div>
+          <div>
+            <h3 className="text-xs font-medium text-muted">Always direct</h3>
+            <ul className="mt-1 space-y-1 text-fg" data-testid="proxy-direct">
+              {view.direct.map((d) => (
+                <li key={d.kind}>
+                  {d.kind}
+                  {d.reason && <span className="block text-xs text-subtle">{d.reason}</span>}
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+        {view.noProxy.length > 0 && (
+          <p className="mt-3 text-xs text-muted">
+            No-proxy list (also direct): <span className="mono break-all">{view.noProxy.join(', ')}</span>
+          </p>
+        )}
+      </div>
+    </section>
+  );
+}
+
 export default function System() {
   const [metrics, setMetrics] = useState(null); // Map(key -> sample)
   const [error, setError] = useState('');
@@ -224,6 +275,7 @@ export default function System() {
   const poll = useCallback(() => setTick((t) => t + 1), []); // manual Refresh/Retry: restart the poller (polls at once)
   // Storage degraded (GET /api/system/status): the configuration or the alert history cannot be written.
   const [storageIssues, setStorageIssues] = useState([]);
+  const [proxy, setProxy] = useState(null); // the outbound proxy in use, from the same status answer
 
   // One name everywhere: nav item, heading, document title and route label read "Health".
   useEffect(() => {
@@ -261,7 +313,11 @@ export default function System() {
     const pollStatus = () =>
       api
         .systemStatus()
-        .then((st) => alive && setStorageIssues(storageAttention(st)))
+        .then((st) => {
+          if (!alive) return;
+          setStorageIssues(storageAttention(st));
+          setProxy(proxyView(st));
+        })
         .catch(() => {}); // the metrics poll reports a server that cannot be reached
     pollOnce();
     pollStatus();
@@ -351,6 +407,8 @@ export default function System() {
               warn={loopWarn}
             />
           </Section>
+
+          <OutboundProxySection view={proxy} />
 
           {brokers.length > 0 && (
             <Section title="Broker ingest">

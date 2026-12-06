@@ -1448,6 +1448,20 @@ path and the differences matter:
 | Device drivers | `assertAllowedDeviceTarget` when a device is saved, tested or applied. The hostname is resolved in the main process (`deviceManager._pinned`), the validated addresses travel to the driver host as `device.pinned.addresses` and each client connects to that IP (the hostname is kept for display); the supervisor re-validates through its `revalidate` hook before restarting a host and `deviceManager` re-checks running devices every 30 s, taking a device offline with the reason when the name turns blocked. Optimistic concurrency lives in `profileStore` (`rev`, `updatedAt`, `expectRev` on every upsert, error code `stale`) and `services/revision.js` (route side); references are checked by `services/references.js`. Loopback is additionally allowed when `MANIFOLD_ALLOW_LOOPBACK_DEVICES=1` |
 | MQTT brokers, OPC UA endpoints, historian and database URLs | **loopback and private ranges allowed, by decision**: admin-configured connections, and a broker or historian on `localhost` or the LAN is the normal setup. Link-local and cloud-metadata targets are refused at save (`refuseLinkLocal`, 403) and at connect on the resolved address (`linkLocalGuardLookup` on every MQTT reconnect and historian request, `assertNotLinkLocal` before every OPC UA session). Residual risk: an admin token can make the server connect to any other host it can reach through these three paths; protect admin tokens and use network policy |
 
+**Outbound proxy** (`services/outboundProxy.js`). Optional, from `MANIFOLD_PROXY`,
+`MANIFOLD_NO_PROXY` and `MANIFOLD_PROXY_CA`, parsed once at start (a malformed value is exit code
+9). One router decides per target: no-proxy entries, `localhost`, loopback and private addresses go
+direct on the unchanged code paths above; link-local and metadata targets are refused first; a name
+that resolves to public addresses only, or does not resolve locally, is tunnelled with HTTP
+`CONNECT` by name. The tunnel is handed to each client through the seam it already has: a
+`customStream` for mqtt.js (TCP and TLS), `createConnection` for `ws` and for the drivers' HTTP
+and WebSocket clients, an undici connector for `guardedFetch` and the HTTP historians, and a
+`stream` factory for `pg`. node-opcua has no such seam, so OPC UA stays direct. The main process
+marks a proxied device target (`pinned.proxy`), and the driver host, which inherits the
+environment, opens the tunnel itself. `createRouter({ classify, lookup })` is the test seam: tests
+inject a classifier, production code never does, and no environment variable changes address
+classes.
+
 **Audit** (`services/auditLog.js`). The middleware is mounted *before* auth so
 rejected requests (401, 403, 429) are recorded even when they are GETs. Mutations
 are always recorded, with role, token *name* (never the token), IP, route

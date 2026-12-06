@@ -70,6 +70,7 @@ class JsonWsSession extends EventEmitter {
       secure: t.secure,
       tls: t.tls,
       headers: t.headers,
+      proxied: t.proxied === true,
     });
     let helloResolve;
     let helloReject;

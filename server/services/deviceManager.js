@@ -6,6 +6,7 @@ const { EventEmitter } = require('events');
 const { randomUUID } = require('crypto');
 const { DriverSupervisor } = require('./driverSupervisor');
 const egressGuard = require('./egressGuard');
+const outboundProxy = require('./outboundProxy');
 const { compiledView } = require('./mqttMatch');
 const profilesModel = require('./deviceProfiles');
 const { hostIdentity, secretRequiredMessage } = require('./endpointIdentity');
@@ -58,6 +59,11 @@ const MAX_META_TEXT = 512;
 // A hostname device is re-resolved and re-checked this often while it runs, so a name that
 // later points at a blocked address takes the device offline instead of staying connected.
 const REBIND_CHECK_MS = 30_000;
+
+// Drivers that speak HTTP or WebSocket to a URL: with an outbound proxy (MANIFOLD_PROXY) a device
+// of these on a public address is reached through a CONNECT tunnel. Fieldbus TCP and UDP drivers
+// always connect directly.
+const PROXY_PROTOCOLS = new Set(['http-json', 'mtconnect', 'matter-server', 'zwave-js']);
 
 // Fields the store or the main process own; they never come from a client and never reach a driver.
 const BOOKKEEPING_KEYS = ['rev', 'updatedAt', 'pinned'];
@@ -183,13 +189,14 @@ class DeviceManager extends EventEmitter {
    * @param {object} [deps.supervisorOptions] passed to DriverSupervisor
    * @param {(host:string)=>Promise<void>} [deps.guard] egress check override (tests)
    */
-  constructor({ profiles, io = null, driverModules = DRIVER_MODULES, supervisorOptions = {}, guard = null, lookup = null, rebindCheckMs = REBIND_CHECK_MS }) {
+  constructor({ profiles, io = null, driverModules = DRIVER_MODULES, supervisorOptions = {}, guard = null, lookup = null, rebindCheckMs = REBIND_CHECK_MS, proxyRouter = null }) {
     super();
     this.type = 'device';
     this.profiles = profiles;
     this.io = io;
     this.drivers = loadDrivers(driverModules);
     this.lookup = lookup; // dns.promises.lookup-compatible resolver (tests flip its answers)
+    this.proxyRouter = proxyRouter; // outbound proxy router (tests); null = the process-wide one
     this.rebindCheckMs = rebindCheckMs;
     this._rebindTimer = null;
     this._applyChain = Promise.resolve();
@@ -296,9 +303,16 @@ class DeviceManager extends EventEmitter {
    * restart a healthy device. IPv4 first: the driver connects to one address, and an IPv6 record
    * that is unreachable must not shadow a working IPv4 one. A literal IP carries no pin.
    */
-  _pinned(device, addresses) {
+  _pinned(device, target) {
     // A device stored before its driver declared limits still runs with the driver's defaults.
     const base = runtimeDevice({ ...device, limits: withDefaultLimits(this.drivers[device.protocol]?.mod?.describe?.(), device.limits) });
+    const addresses = Array.isArray(target) ? target : target?.addresses;
+    // Through the outbound proxy: the driver opens a CONNECT tunnel to the configured name or
+    // address (already checked by _target); there is no address to pin.
+    if (target && target.proxy === true) {
+      this._pins.delete(device.id);
+      return { ...base, pinned: { addresses: [], proxy: true } };
+    }
     if (!Array.isArray(addresses) || !addresses.length || net.isIP(String(device.host))) {
       this._pins.delete(device.id);
       return base;
@@ -312,7 +326,7 @@ class DeviceManager extends EventEmitter {
 
   /** Supervisor hook: re-validate one device before its host (re)starts. Throws when the name is now blocked. */
   async _revalidate(device) {
-    return this._pinned(device, await this.guard(device.host));
+    return this._pinned(device, await this._target(device));
   }
 
   async _applyOnce() {
@@ -330,9 +344,9 @@ class DeviceManager extends EventEmitter {
         continue;
       }
       try {
-        const addresses = await this.guard(device.host);
+        const target = await this._target(device);
         this.errors.delete(device.id);
-        desired.push(this._pinned(device, addresses));
+        desired.push(this._pinned(device, target));
       } catch (error) {
         this._pins.delete(device.id);
         this.errors.set(device.id, error.message);
@@ -354,6 +368,29 @@ class DeviceManager extends EventEmitter {
    * Resolves to the validated address list; the drivers connect to THAT address (see _pinned),
    * so the name is never resolved a second time by a driver in the host process.
    */
+  /**
+   * Where a device's driver connects: { addresses, proxy }. Without an outbound proxy, or for a
+   * driver that cannot be tunnelled, this is the guard. With one, a URL device goes through the
+   * proxy when its address is public or its name does not resolve here; the guard's address
+   * policy is applied to a literal and to every resolved address before that decision, and
+   * loopback, private and no-proxy targets stay direct and pinned.
+   */
+  async _target(device) {
+    const router = this.proxyRouter || outboundProxy.router();
+    if (router.enabled && PROXY_PROTOCOLS.has(device.protocol)) {
+      const decision = await router.route(device.host, {
+        check: (address) => {
+          if (!egressGuard.isAllowedAddress(address, { device: true })) {
+            const cls = egressGuard.classifyAddress(address);
+            throw new egressGuard.EgressBlockedError(`${device.host}${address === device.host ? '' : ` (${address})`}`, cls === 'private' ? 'private/internal address' : 'loopback/link-local/reserved address', 'device');
+          }
+        }
+      });
+      if (decision.via === 'proxy') return { addresses: [], proxy: true };
+    }
+    return { addresses: await this.guard(device.host), proxy: false };
+  }
+
   async _guardTarget(host) {
     return egressGuard.assertAllowedDeviceTarget(host, { purpose: 'device', lookup: this.lookup || undefined });
   }
@@ -747,7 +784,7 @@ class DeviceManager extends EventEmitter {
   async save(input, id, { expectRev } = {}) {
     if (id) this.profiles.assertRev?.('devices', id, expectRev); // a stale edit is refused before anything else
     const device = id ? this._normalizeEdit(input, id) : this.normalize(input, id);
-    await this.guard(device.host); // refuse to store an unreachable-by-policy target
+    await this._target(device); // refuse to store an unreachable-by-policy target
     const clash = this.profiles.listIn('devices').find((d) => d.id !== device.id && d.name === device.name);
     if (clash) throw new DeviceValidationError(`name "${device.name}" is already used by another device; pick a different name`);
     const saved = this.profiles.upsertIn('devices', device.id, device, { expectRev });
@@ -772,7 +809,7 @@ class DeviceManager extends EventEmitter {
       const input = { ...row, ...(row.profileId || !defaults.profileId ? {} : { profileId: defaults.profileId }) };
       try {
         const device = this.normalize(input);
-        await this.guard(device.host);
+        await this._target(device);
         if (taken.has(device.name)) throw new DeviceValidationError(`name "${device.name}" is already used by another device`);
         taken.add(device.name);
         devices.push(device);
@@ -803,10 +840,10 @@ class DeviceManager extends EventEmitter {
 
   async test(input) {
     const device = this._normalizeEdit(input, input?.id, { tags: [] });
-    const addresses = await this.guard(device.host);
+    const target = await this._target(device);
     const started = Date.now();
     try {
-      const r = await this.supervisor.testConnection(this._pinned(device, addresses));
+      const r = await this.supervisor.testConnection(this._pinned(device, target));
       return { ok: true, latencyMs: r?.latencyMs ?? Date.now() - started, info: r?.info ?? null };
     } catch (error) {
       return { ok: false, error: error.message };
