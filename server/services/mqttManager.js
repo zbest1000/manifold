@@ -1,6 +1,7 @@
 const mqtt = require('mqtt');
 const net = require('net');
 const egressGuard = require('./egressGuard');
+const outboundProxy = require('./outboundProxy');
 const { EventEmitter } = require('events');
 const { randomUUID: uuidv4 } = require('crypto');
 const SparkplugDecoder = require('./sparkplugDecoder');
@@ -257,6 +258,11 @@ class MqttManager extends EventEmitter {
     if (protocol === 'mqtt') {
       options.customStream = () => net.createConnection({ host: literal, port, lookup });
     }
+    // With an outbound proxy (MANIFOLD_PROXY) a broker on a public address is reached through a
+    // CONNECT tunnel; a broker on loopback, the LAN or the no-proxy list connects directly with the
+    // lookup above. Without a proxy nothing below runs. See outboundProxy.js.
+    const proxyRouter = outboundProxy.router();
+    const viaRouter = proxyRouter.enabled && !proxyRouter.bypass(literal);
 
     if (config.username) {
       options.username = config.username;
@@ -281,6 +287,9 @@ class MqttManager extends EventEmitter {
       autoSubscribe: config.autoSubscribe !== false,
       // Security facts for the posture view (no secrets: the password itself is never kept here).
       hasPassword: Boolean(config.password),
+      // How the connection leaves this machine: null (direct, no outbound proxy in play) or
+      // { via: 'proxy' | 'direct', proxy: 'host:port' | null } once a proxy router decided.
+      route: null,
       tls: protocol === 'mqtts' || protocol === 'wss' ? { verify: options.rejectUnauthorized, hasCa: Boolean(config.ca), hasClientCert: Boolean(config.cert), certificate: null } : null,
       // What the broker actually granted for the intake subscription (it can differ from the request).
       intake: { requested: subscribeFilter, granted: null, qos: null, via: null },
@@ -312,7 +321,41 @@ class MqttManager extends EventEmitter {
         droppedProps: 0 // MQTT 5 property entries refused past MAX_MSG_PROPS
       }
     };
+    if (viaRouter) this._routeThroughProxy({ proxyRouter, options, info, host: literal, port, protocol, lookup });
     return { brokerUrl, options, info };
+  }
+
+  // The text of a connection error. On a tunnelled connection an error that does not already name
+  // the proxy gets the hop appended, so "socket hang up" is not mistaken for a broker on the LAN.
+  _errorText(info, error) {
+    const message = error && error.message ? error.message : String(error);
+    if (info.route?.via !== 'proxy' || outboundProxy.proxyErrorOf(error) || message.includes(info.route.proxy)) return message;
+    return `${message} (through proxy ${info.route.proxy})`;
+  }
+
+  /**
+   * Make every (re)connect of this broker ask the proxy router first. TLS to the broker stays end
+   * to end inside the tunnel: same server name, same CA / client certificate / verification setting.
+   * `info.route` records how the last connection attempt went out ({ via, proxy }), for the UI.
+   */
+  _routeThroughProxy({ proxyRouter, options, info, host, port, protocol, lookup }) {
+    const secure = protocol === 'mqtts' || protocol === 'wss';
+    const tlsOptions = secure ? { ca: options.ca, cert: options.cert, key: options.key, rejectUnauthorized: options.rejectUnauthorized } : null;
+    const open = (signal) =>
+      outboundProxy.connect({ router: proxyRouter, host, port, tls: tlsOptions, lookup, timeoutMs: options.connectTimeout, signal }).then((r) => {
+        info.route = { via: r.via, proxy: r.proxy };
+        return r;
+      });
+    if (protocol === 'mqtt' || protocol === 'mqtts') {
+      options.customStream = () => new outboundProxy.TunnelStream({ open, target: outboundProxy.hostPort(host, port) });
+    } else {
+      // ws / wss: the WebSocket handshake runs over the socket handed back here.
+      options.wsOptions = {
+        createConnection: (_opts, callback) => {
+          open().then((r) => callback(null, r.socket), (err) => callback(err));
+        }
+      };
+    }
   }
 
   // Seam over mqtt.connect (mqtt v5 exports non-configurable getters, so the
@@ -362,9 +405,9 @@ class MqttManager extends EventEmitter {
       // An error on a session that is still up (e.g. a rejected publish) is
       // recorded but does not change the connection status.
       if (!client.connected && info.status !== 'disconnected') info.status = 'error';
-      info.lastError = error.message;
+      info.lastError = this._errorText(info, error);
       info.metrics.errors++;
-      this.io.emit('mqtt-error', { brokerId, error: error.message });
+      this.io.emit('mqtt-error', { brokerId, error: info.lastError });
     });
 
     // MQTT 5 brokers say why they close a session; 0x8E means another client took over this client ID.
@@ -1083,7 +1126,8 @@ class MqttManager extends EventEmitter {
       effectiveFilters: info.intake?.granted ? [info.intake.granted] : subs,
       sysReadable: (this.sys.get(brokerId)?.size || 0) > 0,
       drops: d.times,
-      sessionTakenOver: d.takenOver
+      sessionTakenOver: d.takenOver,
+      viaProxy: info.route?.via === 'proxy' ? info.route.proxy : null
     });
   }
 

@@ -13,4 +13,17 @@ function connectAddress(device) {
   return pinned && pinned.length && typeof pinned[0] === 'string' ? pinned[0] : device.host;
 }
 
-module.exports = { connectAddress };
+/**
+ * The outbound proxy configuration when the main process decided this device is reached through
+ * the proxy (`device.pinned.proxy`), else null. The settings come from the environment, which a
+ * driver process inherits from the main process like every other setting; `override` is for tests.
+ * Throws when the device is marked proxied but this process has no proxy configuration.
+ */
+function deviceProxy(device, override) {
+  if (!(device && device.pinned && device.pinned.proxy === true)) return null;
+  const config = override || require('../../services/outboundProxy').envConfig();
+  if (!config) throw new Error('this device is reached through the outbound proxy, but MANIFOLD_PROXY is not set in the driver process');
+  return config;
+}
+
+module.exports = { connectAddress, deviceProxy };

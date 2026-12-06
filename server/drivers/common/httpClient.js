@@ -19,8 +19,8 @@ const http = require('http');
 const https = require('https');
 const tls = require('tls');
 const net = require('net');
-const { connectAddress } = require('../runtime/pinnedAddress');
-const { hasControl, checkRequestPath, normalizePrefixPath, normalizePem, tlsSettings, bearerHeaders, fingerprintProblem } = require('./urlTarget');
+const { connectAddress, deviceProxy } = require('../runtime/pinnedAddress');
+const { hasControl, checkRequestPath, normalizePrefixPath, normalizePem, tlsSettings, bearerHeaders, fingerprintProblem, tlsConnectOptions } = require('./urlTarget');
 
 const MAX_REDIRECTS = 3;
 const DEFAULT_MAX_BYTES = 1024 * 1024;
@@ -126,7 +126,10 @@ class HttpClient {
     this.userAgent = o.userAgent || 'manifold-device-driver';
     this.assertTarget = o.assertTarget || null;
     this.address = connectAddress({ ...o.device, host: this.host });
-    this.pinned = this.address !== this.host;
+    // Through the outbound proxy (decided and checked by the main process): a CONNECT tunnel to the
+    // configured host; nothing is resolved or pinned here.
+    this.proxy = deviceProxy(o.device, o.proxy);
+    this.pinned = Boolean(this.proxy) || this.address !== this.host;
     this.isHttps = this.scheme === 'https';
     const lookup = (hostname, options, cb) => {
       const family = net.isIPv6(this.address) ? 6 : 4;
@@ -142,7 +145,42 @@ class HttpClient {
     }
     this.keepAlive = o.keepAlive !== false;
     this.agent = this.isHttps ? new https.Agent(agentOpts) : new http.Agent(agentOpts);
-    if (this.isHttps && this.tls.fingerprint) this._pinFingerprint(this.tls.fingerprint);
+    if (this.proxy) this._viaProxy(this.proxy);
+    else if (this.isHttps && this.tls.fingerprint) this._pinFingerprint(this.tls.fingerprint);
+  }
+
+  /**
+   * Every connection of the agent is a CONNECT tunnel through the outbound proxy. For https the TLS
+   * session to the device runs inside the tunnel, with the same name, CA, opt-out and fingerprint
+   * pin as a direct connection; the socket is handed over only after the handshake (and the pin) passed.
+   */
+  _viaProxy(config) {
+    const { openTunnel } = require('../../services/outboundProxy');
+    this.agent.createConnection = (_options, cb) => {
+      let done = false;
+      const finish = (err, sock) => {
+        if (done) return;
+        done = true;
+        cb(err, sock);
+      };
+      openTunnel(config, { host: this.host, port: this.port }).then((raw) => {
+        if (!this.isHttps) return finish(null, raw);
+        const sock = tls.connect({ ...tlsConnectOptions({ address: this.host, port: this.port, hostname: this.host, tls: this.tls }), socket: raw });
+        sock.once('secureConnect', () => {
+          const err = fingerprintProblem(sock, this.tls.fingerprint);
+          if (err) {
+            sock.destroy();
+            finish(err);
+          } else finish(null, sock);
+        });
+        sock.once('error', (err) => {
+          raw.destroy();
+          finish(err);
+        });
+        return undefined;
+      }, (err) => finish(err));
+      return undefined;
+    };
   }
 
   /**

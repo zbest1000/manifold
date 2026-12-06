@@ -47,9 +47,12 @@ router.get('/status', (req, res) => {
         }
       : {}),
     timestamp: new Date().toISOString(),
+    // Outbound proxy (MANIFOLD_PROXY): { enabled: false } or host:port, the kinds of connection
+    // that use it and the ones that stay direct. Never the password.
+    outboundProxy: require('../services/outboundProxy').describe(),
     mqtt: {
       connections: mqttManager.getConnections().length,
-      brokers: mqttManager.getConnections().map((c) => ({ id: c.id, name: c.name, status: c.status }))
+      brokers: mqttManager.getConnections().map((c) => ({ id: c.id, name: c.name, status: c.status, ...(c.route?.via === 'proxy' ? { viaProxy: true } : {}) }))
     },
     opcua: {
       connections: opcuaManager.getConnections().length,

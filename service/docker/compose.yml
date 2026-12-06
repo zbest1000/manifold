@@ -22,6 +22,8 @@ services:
     restart: unless-stopped
     # Docker's init as PID 1 (signals, zombie reaping). The image also has tini; both together are fine.
     init: true
+    # Every line of .env reaches the server, including MANIFOLD_PROXY / MANIFOLD_NO_PROXY (outbound
+    # proxy). For MANIFOLD_PROXY_CA, mount the PEM file under volumes and give its path in the container.
     env_file: .env
     environment:
       MANIFOLD_DATA_DIR: /data

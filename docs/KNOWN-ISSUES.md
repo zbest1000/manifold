@@ -33,6 +33,10 @@ What is still open in Manifold 1.1.0, checked against the code. Fixed defects ar
 - **A power cut was not tested.** The crash test kills the process (SIGKILL); surviving a power cut
   relies on the same fsync and directory fsync, and on a disk that does not acknowledge writes it
   has only cached.
+- **The outbound proxy was tested only against a simulator.** `MANIFOLD_PROXY` was checked with an
+  in-process HTTP CONNECT proxy (plain and TLS, Basic authentication, refusals, hangs and drops),
+  not against Squid, a corporate proxy appliance or a real cloud broker. TimescaleDB through the
+  proxy was checked against a stand-in that speaks only the PostgreSQL start-up exchange.
 - **Timebase details beyond writes are unconfirmed**: ordering of old samples, the shape of a Bad
   sample without a value, quality codes and batch limits (`server/services/historians.js`).
 
@@ -46,6 +50,12 @@ What is still open in Manifold 1.1.0, checked against the code. Fixed defects ar
 - **Idle topics are never evicted by default**, so a broker with an unbounded set of topic names
   eventually reaches the topic cap; set `MANIFOLD_TOPIC_IDLE_TTL_MS` ([Operations](wiki/Operations.md)).
 - **Not supported:** CoAP over DTLS (`coaps://`) and HTTP digest authentication.
+- **Outbound proxy limits** ([Operations](wiki/Operations.md#behind-a-proxy)): HTTP CONNECT with Basic
+  authentication only. No SOCKS, no NTLM or Kerberos (Negotiate) proxy authentication, no PAC
+  files, and `HTTPS_PROXY`/`HTTP_PROXY` are not read. **OPC UA never uses the proxy** (the client
+  library opens its own socket), so an OPC UA server reachable only through the proxy does not
+  connect. Modbus TCP, S7, EtherNet/IP, the UDP drivers and Discovery scans are always direct. The
+  settings are read at start; a change needs a restart.
 - **Historian points still in memory are lost on a hard kill or a power cut.** Store-and-forward
   protects a point from the moment it is in the spill files on disk; before that it waits in memory
   for the next flush (every 2 s, or up to 5,000 points per historian while a write to a slow
@@ -81,6 +91,11 @@ See [SECURITY.md](../SECURITY.md) for the deployment rules these sit in.
 - **MQTT broker hosts, OPC UA endpoints and historian URLs are outside the egress guard**, by
   decision; only link-local and cloud-metadata targets are refused for them. An admin token can
   make the server connect to any other host it can reach through those three paths.
+- **With an outbound proxy, the proxy resolves the name.** A connection that goes through
+  `MANIFOLD_PROXY` is asked for by host name, so the address Manifold checked is not necessarily
+  the one the proxy connects to, and a name Manifold cannot resolve is not checked at all. The
+  proxy is trusted not to route such a name to a metadata or internal address
+  ([SECURITY.md](../SECURITY.md)).
 - **DNS re-resolution for some historians:** TimescaleDB and HTTPS historians without a custom CA
   are checked on the resolved address, but the library resolves the name again to connect, so an
   answer that changes in between is not caught (`server/services/historians.js`).

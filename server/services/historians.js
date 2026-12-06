@@ -1,10 +1,11 @@
 'use strict';
 
 const crypto = require('crypto');
-const { Agent } = require('undici');
+const { Agent, buildConnector } = require('undici');
 const { fetchWithTimeout } = require('./httpTimeout');
 const { stripUrlCredentials } = require('./secrets');
 const { assertNotLinkLocal, linkLocalGuardLookup } = require('./egressGuard');
+const outboundProxy = require('./outboundProxy');
 
 // All historian HTTP calls get a hard deadline: a wedged historian (TCP accepts,
 // never responds) must degrade to an error, not hang the store-and-forward
@@ -25,6 +26,8 @@ const historianLookup = linkLocalGuardLookup('historian');
 function tlsDispatcher(conn) {
   const insecure = Boolean(conn.sslInsecure);
   const ca = conn.sslRootCert ? String(conn.sslRootCert) : '';
+  const router = outboundProxy.router();
+  if (router.enabled) return proxyDispatcher(router, insecure, ca);
   if (!insecure && !ca) return undefined;
   const key = insecure ? 'insecure' : `ca:${ca}`;
   let agent = tlsAgents.get(key);
@@ -33,6 +36,23 @@ function tlsDispatcher(conn) {
     // resolved address before every request in either case).
     agent = new Agent({ connect: { lookup: historianLookup, ...(insecure ? { rejectUnauthorized: false } : { ca }) } });
     tlsAgents.set(key, agent);
+  }
+  return agent;
+}
+
+// With an outbound proxy (MANIFOLD_PROXY) every historian request needs a dispatcher: a historian
+// on a public address is reached through a CONNECT tunnel (TLS to the historian end to end inside
+// it, same verification settings), one on loopback or the LAN connects directly as above.
+const proxyAgents = new WeakMap(); // router -> Map(tls key -> Agent)
+function proxyDispatcher(router, insecure, ca) {
+  let byKey = proxyAgents.get(router);
+  if (!byKey) proxyAgents.set(router, (byKey = new Map()));
+  const key = insecure ? 'insecure' : ca ? `ca:${ca}` : 'default';
+  let agent = byKey.get(key);
+  if (!agent) {
+    const tlsOptions = insecure ? { rejectUnauthorized: false } : ca ? { ca } : {};
+    agent = new Agent({ connect: outboundProxy.undiciConnector({ router, direct: buildConnector({ lookup: historianLookup, ...tlsOptions }), tls: tlsOptions }) });
+    byKey.set(key, agent);
   }
   return agent;
 }
@@ -60,6 +80,9 @@ async function httpFetch(conn, url, opts, fetchImpl) {
   try {
     return await fetchImpl(url, dispatcher ? { ...opts, dispatcher } : opts);
   } catch (err) {
+    // A failed proxy hop is hidden in fetch's `cause`: report it by name (it never holds credentials).
+    const proxyError = outboundProxy.proxyErrorOf(err);
+    if (proxyError) throw proxyError;
     const code = err?.cause?.code || err?.code;
     if (TLS_ERROR_CODES.has(code)) {
       let host = url;
@@ -353,6 +376,23 @@ function pgConfigKey(conn) {
     .digest('hex');
 }
 
+// With an outbound proxy, a database on a public address is reached through a CONNECT tunnel: pg
+// takes a stream factory, and does its own TLS (sslmode) over that stream, end to end. Without a
+// proxy, or for a host that always goes direct, pg opens its own socket as before.
+function pgProxyStream(conn) {
+  const router = outboundProxy.router();
+  if (!router.enabled || router.bypass(conn.host)) return {};
+  const port = Number(conn.port) || 5432;
+  return {
+    stream: () =>
+      new outboundProxy.TunnelStream({
+        autoConnect: false, // pg calls stream.connect(port, host)
+        target: outboundProxy.hostPort(String(conn.host), port),
+        open: (signal) => outboundProxy.connect({ router, host: conn.host, port, lookup: historianLookup, timeoutMs: 10_000, signal })
+      })
+  };
+}
+
 function pgEntryFor(conn) {
   if (conn.__pool) return { pool: conn.__pool, schemaReady: conn.__schemaReady || new Set() }; // test injection
   if (!PgPool) PgPool = require('pg').Pool;
@@ -391,7 +431,8 @@ function pgEntryFor(conn) {
         connectionTimeoutMillis: 10_000,
         query_timeout: 30_000,
         idleTimeoutMillis: 30_000,
-        allowExitOnIdle: true
+        allowExitOnIdle: true,
+        ...pgProxyStream(conn)
       }),
       schemaReady: new Set()
     };

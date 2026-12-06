@@ -48,6 +48,11 @@ export default function ConnectionsTable({ connections, activeId, editingId, onS
                       {c.lastError}
                     </span>
                   )}
+                  {c.proxyNote && (
+                    <span className="block truncate text-xs text-subtle" title={c.proxyNote} data-testid={`opcua-proxy-note-${c.id}`}>
+                      {c.proxyNote}
+                    </span>
+                  )}
                   {st.note && (
                     <span className="block truncate text-xs text-subtle" title={st.note}>
                       {st.note}

@@ -36,7 +36,8 @@ function daysLeft(validTo, now) {
 /**
  * @param {object} f facts: { protocol, host, port, tls, tlsVerify, hasCa, certificate: { validTo, subject, issuer,
  *   selfSigned } | null, username, hasPassword, mqttVersion, subscribeFilter, autoSubscribe, effectiveFilters[],
- *   sysReadable, drops: number[] (timestamps of unexpected session drops), sessionTakenOver: number }
+ *   sysReadable, drops: number[] (timestamps of unexpected session drops), sessionTakenOver: number,
+ *   viaProxy: 'host:port' of the outbound proxy when the connection is tunnelled, else null }
  * @param {{ now?: number }} [opts]
  */
 function assess(f = {}, { now = Date.now() } = {}) {
@@ -57,7 +58,7 @@ function assess(f = {}, { now = Date.now() } = {}) {
       loopback ? 'Unencrypted connection (loopback)' : 'Connection is not encrypted',
       loopback
         ? `${endpoint} is plain MQTT, but it stays on this machine.`
-        : `${endpoint} sends every topic and payload unencrypted. Anyone on the network path can read it and inject messages.`,
+        : `${endpoint} sends every topic and payload unencrypted. Anyone on the network path can read it and inject messages.${f.viaProxy ? ` That includes the outbound proxy ${f.viaProxy} this connection goes through.` : ''}`,
       `Use ${f.protocol === 'ws' ? 'wss' : 'mqtts'} and leave certificate verification on.`
     );
     if (authenticated && f.hasPassword) {
@@ -153,6 +154,8 @@ function assess(f = {}, { now = Date.now() } = {}) {
     summary: { ...counts, worst: findings.find((x) => x.severity !== 'info')?.severity || (findings.length ? 'info' : 'none') },
     facts: {
       transport: tls ? 'TLS' : 'plaintext',
+      // Only present when the connection is tunnelled: the facts of a direct connection are unchanged.
+      ...(f.viaProxy ? { route: `via proxy ${f.viaProxy}` } : {}),
       certificateVerified: tls ? f.tlsVerify !== false : null,
       certificateDaysLeft: tls ? certDays : null,
       certificateValidTo: tls && cert ? cert.validTo || null : null,

@@ -62,6 +62,8 @@ function wsTarget(device, { defaultPort, defaultPath }) {
   const shownHost = net.isIPv6(hostname) ? `[${hostname}]` : hostname;
   return {
     address: connectAddress({ ...device, host: hostname }),
+    // Set by the main process when this bridge is reached through the outbound proxy.
+    proxied: Boolean(device.pinned && device.pinned.proxy === true),
     hostname,
     port,
     secure,

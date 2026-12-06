@@ -36,7 +36,8 @@ const EXIT = Object.freeze({
   DATA_DIR: 5,
   LOCKED: 6,
   CONFIG_CORRUPT: 7,
-  NODE_TOO_OLD: 8
+  NODE_TOO_OLD: 8,
+  BAD_SETTING: 9
 });
 
 const DEFAULT_SHUTDOWN_TIMEOUT_MS = 10_000;

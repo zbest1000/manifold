@@ -28,6 +28,7 @@
 
 const net = require('net');
 const tls = require('tls');
+const { deviceProxy } = require('../runtime/pinnedAddress');
 const { tlsConnectOptions, fingerprintProblem } = require('./urlTarget');
 const crypto = require('crypto');
 const { EventEmitter } = require('events');
@@ -237,88 +238,114 @@ class WsClient extends EventEmitter {
       if (timer.unref) timer.unref();
 
       const tlsOpts = o.tls || {};
-      let sock;
+      // Pinned address, configured name as SNI and certificate identity: the same options as the HTTP drivers.
+      const insecure = tlsOpts.insecure === true || tlsOpts.rejectUnauthorized === false;
+      const tlsConnect = (extra) => tls.connect({
+        ...tlsConnectOptions({ address: o.address, port: o.port, hostname: o.hostname, tls: { insecure, ca: tlsOpts.ca, fingerprint: tlsOpts.fingerprint } }),
+        ALPNProtocols: ['http/1.1'],
+        ...extra,
+      });
+      // The handshake and the frame wiring on a socket; `connected` when it is already open (a tunnel).
+      const start = (sock, connected) => {
+        this.socket = sock;
+        sock.setNoDelay(true);
+        let hs = Buffer.alloc(0);
+        const onConnect = () => {
+          // A pinned fingerprint replaces chain validation: nothing is sent before it matched.
+          const pinProblem = o.secure ? fingerprintProblem(sock, tlsOpts.fingerprint) : null;
+          if (pinProblem) return fail(new WsError('tls', pinProblem.message));
+          const headers = {
+            Host: formatHostHeader(o.hostname, o.port, o.secure),
+            Upgrade: 'websocket',
+            Connection: 'Upgrade',
+            'Sec-WebSocket-Key': key,
+            'Sec-WebSocket-Version': '13',
+            'User-Agent': 'manifold-bridge-reader',
+            ...(o.headers || {}),
+          };
+          const lines = [`GET ${o.path} HTTP/1.1`, ...Object.entries(headers).map(([k, v]) => `${k}: ${v}`), '', ''];
+          sock.write(lines.join('\r\n'));
+        };
+        const onHsData = (chunk) => {
+          hs = Buffer.concat([hs, chunk]);
+          const end = hs.indexOf('\r\n\r\n');
+          if (end < 0) {
+            if (hs.length > MAX_HANDSHAKE_BYTES) fail(new WsError('handshake', 'handshake answer too large'));
+            return;
+          }
+          const head = hs.subarray(0, end).toString('latin1');
+          const rest = hs.subarray(end + 4);
+          const [statusLine, ...hdrLines] = head.split('\r\n');
+          const m = /^HTTP\/1\.1 (\d{3})(?: (.*))?$/.exec(statusLine);
+          if (!m) return fail(new WsError('handshake', `not an HTTP/1.1 answer: ${statusLine.slice(0, 80)}`));
+          const h = {};
+          for (const line of hdrLines) {
+            const i = line.indexOf(':');
+            if (i > 0) h[line.slice(0, i).trim().toLowerCase()] = line.slice(i + 1).trim();
+          }
+          if (m[1] !== '101') {
+            const status = Number(m[1]);
+            const hint = status === 401 || status === 403 ? ' (authentication required or token refused)' : status === 404 ? ' (wrong path?)' : '';
+            return fail(Object.assign(new WsError('handshake', `server answered HTTP ${status} ${m[2] || ''}`.trim() + hint), { status }));
+          }
+          if (String(h.upgrade || '').toLowerCase() !== 'websocket') return fail(new WsError('handshake', 'answer lacks "Upgrade: websocket"'));
+          if (!String(h.connection || '').toLowerCase().split(/\s*,\s*/).includes('upgrade')) return fail(new WsError('handshake', 'answer lacks "Connection: upgrade"'));
+          if (h['sec-websocket-accept'] !== expectAccept) return fail(new WsError('handshake', 'Sec-WebSocket-Accept does not match the key'));
+          if (h['sec-websocket-extensions']) return fail(new WsError('handshake', `server selected an extension that was not offered: ${h['sec-websocket-extensions']}`));
+          if (h['sec-websocket-protocol']) return fail(new WsError('handshake', 'server selected a subprotocol that was not offered'));
+          sock.removeListener('data', onHsData);
+          settled = true;
+          clearTimeout(timer);
+          this.state = 'open';
+          this._lastRx = Date.now();
+          this._parser = new FrameParser({ maxFrameBytes: o.maxFrameBytes, onFrame: (f) => this._onFrame(f) });
+          sock.on('data', (c) => this._onData(c));
+          this._armPing();
+          resolve({ headers: h });
+          if (rest.length) this._onData(rest);
+        };
+        if (connected) onConnect();
+        else sock.once(o.secure ? 'secureConnect' : 'connect', onConnect);
+        sock.on('data', onHsData);
+        sock.on('error', (e) => {
+          const kind = o.secure && /cert|self.signed|unable to verify|SSL|TLS|altname/i.test(`${e.code} ${e.message}`) ? 'tls' : 'transport';
+          if (!settled) fail(new WsError(kind, e.message));
+          else this._finish(1006, '', new WsError(kind, e.message));
+        });
+        sock.on('close', () => {
+          if (!settled) fail(new WsError('transport', 'connection closed during the handshake'));
+          else this._finish(this._peerCode || 1006, this._peerReason || '');
+        });
+      };
+      // Through the outbound proxy (o.proxied, decided by the main process): a CONNECT tunnel to the
+      // configured name first; TLS and the WebSocket handshake then run inside it, unchanged.
+      if (o.proxied || o.proxy) {
+        let config;
+        try {
+          config = deviceProxy({ pinned: { proxy: true } }, o.proxy);
+        } catch (e) {
+          fail(new WsError('transport', e.message));
+          return;
+        }
+        require('../../services/outboundProxy')
+          .openTunnel(config, { host: o.hostname, port: o.port, timeoutMs: o.connectTimeoutMs })
+          .then((raw) => {
+            if (settled) {
+              raw.destroy();
+              return;
+            }
+            start(o.secure ? tlsConnect({ socket: raw }) : raw, !o.secure);
+          }, (e) => fail(new WsError('transport', e.message)));
+        return;
+      }
+      let direct;
       try {
-        // Pinned address, configured name as SNI and certificate identity: the same options as the HTTP drivers.
-        const insecure = tlsOpts.insecure === true || tlsOpts.rejectUnauthorized === false;
-        sock = o.secure
-          ? tls.connect({
-              ...tlsConnectOptions({ address: o.address, port: o.port, hostname: o.hostname, tls: { insecure, ca: tlsOpts.ca, fingerprint: tlsOpts.fingerprint } }),
-              ALPNProtocols: ['http/1.1'],
-            })
-          : net.connect({ host: o.address, port: o.port });
+        direct = o.secure ? tlsConnect() : net.connect({ host: o.address, port: o.port });
       } catch (e) {
         fail(new WsError('transport', e.message));
         return;
       }
-      this.socket = sock;
-      sock.setNoDelay(true);
-      let hs = Buffer.alloc(0);
-      const onConnect = () => {
-        // A pinned fingerprint replaces chain validation: nothing is sent before it matched.
-        const pinProblem = o.secure ? fingerprintProblem(sock, tlsOpts.fingerprint) : null;
-        if (pinProblem) return fail(new WsError('tls', pinProblem.message));
-        const headers = {
-          Host: formatHostHeader(o.hostname, o.port, o.secure),
-          Upgrade: 'websocket',
-          Connection: 'Upgrade',
-          'Sec-WebSocket-Key': key,
-          'Sec-WebSocket-Version': '13',
-          'User-Agent': 'manifold-bridge-reader',
-          ...(o.headers || {}),
-        };
-        const lines = [`GET ${o.path} HTTP/1.1`, ...Object.entries(headers).map(([k, v]) => `${k}: ${v}`), '', ''];
-        sock.write(lines.join('\r\n'));
-      };
-      const onHsData = (chunk) => {
-        hs = Buffer.concat([hs, chunk]);
-        const end = hs.indexOf('\r\n\r\n');
-        if (end < 0) {
-          if (hs.length > MAX_HANDSHAKE_BYTES) fail(new WsError('handshake', 'handshake answer too large'));
-          return;
-        }
-        const head = hs.subarray(0, end).toString('latin1');
-        const rest = hs.subarray(end + 4);
-        const [statusLine, ...hdrLines] = head.split('\r\n');
-        const m = /^HTTP\/1\.1 (\d{3})(?: (.*))?$/.exec(statusLine);
-        if (!m) return fail(new WsError('handshake', `not an HTTP/1.1 answer: ${statusLine.slice(0, 80)}`));
-        const h = {};
-        for (const line of hdrLines) {
-          const i = line.indexOf(':');
-          if (i > 0) h[line.slice(0, i).trim().toLowerCase()] = line.slice(i + 1).trim();
-        }
-        if (m[1] !== '101') {
-          const status = Number(m[1]);
-          const hint = status === 401 || status === 403 ? ' (authentication required or token refused)' : status === 404 ? ' (wrong path?)' : '';
-          return fail(Object.assign(new WsError('handshake', `server answered HTTP ${status} ${m[2] || ''}`.trim() + hint), { status }));
-        }
-        if (String(h.upgrade || '').toLowerCase() !== 'websocket') return fail(new WsError('handshake', 'answer lacks "Upgrade: websocket"'));
-        if (!String(h.connection || '').toLowerCase().split(/\s*,\s*/).includes('upgrade')) return fail(new WsError('handshake', 'answer lacks "Connection: upgrade"'));
-        if (h['sec-websocket-accept'] !== expectAccept) return fail(new WsError('handshake', 'Sec-WebSocket-Accept does not match the key'));
-        if (h['sec-websocket-extensions']) return fail(new WsError('handshake', `server selected an extension that was not offered: ${h['sec-websocket-extensions']}`));
-        if (h['sec-websocket-protocol']) return fail(new WsError('handshake', 'server selected a subprotocol that was not offered'));
-        sock.removeListener('data', onHsData);
-        settled = true;
-        clearTimeout(timer);
-        this.state = 'open';
-        this._lastRx = Date.now();
-        this._parser = new FrameParser({ maxFrameBytes: o.maxFrameBytes, onFrame: (f) => this._onFrame(f) });
-        sock.on('data', (c) => this._onData(c));
-        this._armPing();
-        resolve({ headers: h });
-        if (rest.length) this._onData(rest);
-      };
-      sock.once(o.secure ? 'secureConnect' : 'connect', onConnect);
-      sock.on('data', onHsData);
-      sock.on('error', (e) => {
-        const kind = o.secure && /cert|self.signed|unable to verify|SSL|TLS|altname/i.test(`${e.code} ${e.message}`) ? 'tls' : 'transport';
-        if (!settled) fail(new WsError(kind, e.message));
-        else this._finish(1006, '', new WsError(kind, e.message));
-      });
-      sock.on('close', () => {
-        if (!settled) fail(new WsError('transport', 'connection closed during the handshake'));
-        else this._finish(this._peerCode || 1006, this._peerReason || '');
-      });
+      start(direct, false);
     });
   }
 

@@ -17,6 +17,16 @@ const VERSION = require('./package.json').version;
 const DATA_DIR = path.resolve(process.env.MANIFOLD_DATA_DIR || path.join(__dirname, 'data'));
 // Every store resolves the directory from the environment itself: pin it to the absolute path.
 process.env.MANIFOLD_DATA_DIR = DATA_DIR;
+// Outbound proxy settings (MANIFOLD_PROXY, MANIFOLD_NO_PROXY, MANIFOLD_PROXY_CA) are read once, here.
+// A malformed value stops the start: silently running without the proxy would look like "the cloud
+// broker does not connect" hours later. The message never contains the value (it may hold a password).
+const outboundProxy = require('./services/outboundProxy');
+try {
+  outboundProxy.envConfig();
+} catch (error) {
+  if (error.code !== 'PROXY_CONFIG') throw error;
+  lifecycle.die(EXIT.BAD_SETTING, error.message);
+}
 lifecycle.prepareDataDir(DATA_DIR);
 // One Manifold per data directory: a second instance would corrupt profiles.json, the outbox and the journals.
 const { DataDirLock } = require('./services/dataDirLock');
@@ -780,6 +790,20 @@ server.listen(PORT, HOST, () => {
         'network but turns an internet-exposed instance into an SSRF/scan pivot. ' +
         '(Loopback and cloud metadata stay blocked.)'
     );
+  }
+  const proxyInfo = outboundProxy.describe();
+  if (proxyInfo.enabled) {
+    console.log(
+      `[proxy] outbound proxy ${proxyInfo.url} (${proxyInfo.source}): connections to public addresses go through it ` +
+        `(MQTT brokers, historians, webhooks and API requests, URL devices). ` +
+        `Direct as before: loopback, private and link-local addresses${proxyInfo.noProxy.length ? `, the no-proxy list (${proxyInfo.noProxy.join(', ')})` : ''}, ` +
+        `OPC UA, fieldbus TCP (Modbus, S7, EtherNet/IP), UDP (SNMP, BACnet/IP, CoAP) and network scans.`
+    );
+    if (opcuaManager.getConnections().length || profiles.opcuaEndpoints().length) {
+      console.warn('[proxy] OPC UA connections do not use the outbound proxy: an OPC UA server that is only reachable through the proxy will not connect.');
+    }
+  } else if (process.env.HTTPS_PROXY || process.env.https_proxy || process.env.HTTP_PROXY || process.env.http_proxy) {
+    console.log('[proxy] HTTPS_PROXY / HTTP_PROXY is set in the environment but Manifold does not read it; set MANIFOLD_PROXY to send outbound connections through a proxy.');
   }
   if (require('./services/egressGuard').ALLOW_LOOPBACK_DEVICES) {
     console.warn(

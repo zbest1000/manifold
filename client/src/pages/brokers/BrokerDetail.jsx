@@ -150,6 +150,7 @@ function PostureBody({ query }) {
         columns={2}
         items={[
           ['Transport', f.transport],
+          f.route && ['Route', f.route],
           f.certificateVerified !== null && ['Certificate check', f.certificateVerified ? 'On' : 'Off'],
           f.transport === 'TLS' && ['Certificate expires', certText(f)],
           ['Authentication', f.authentication],

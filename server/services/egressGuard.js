@@ -2,7 +2,7 @@
 
 const dns = require('dns');
 const net = require('net');
-const { Agent, fetch: undiciFetch } = require('undici');
+const { Agent, buildConnector, fetch: undiciFetch } = require('undici');
 
 /**
  * Egress guard — one chokepoint every outbound connection the *caller* cannot
@@ -454,6 +454,27 @@ function getAgent() {
   return sharedAgent;
 }
 
+// ---- outbound proxy (MANIFOLD_PROXY) -------------------------------------------
+// Loaded lazily: outboundProxy.js needs this module's classifiers.
+const proxyModule = () => require('./outboundProxy');
+
+/** The guardedFetch address policy as a throwing check, for the proxy router. */
+function guardedCheck(address) {
+  if (!isAllowedAddress(address)) throw new EgressBlockedError(address, reasonFor(classifyAddress(address)));
+}
+
+// One dispatcher per router: a proxied target gets a CONNECT tunnel, anything else the same
+// pinning connector as the shared agent above.
+const proxyAgents = new WeakMap();
+function getProxyAgent(router) {
+  let agent = proxyAgents.get(router);
+  if (!agent) {
+    agent = new Agent({ connect: proxyModule().undiciConnector({ router, direct: buildConnector({ lookup: pinnedLookup }), check: guardedCheck }) });
+    proxyAgents.set(router, agent);
+  }
+  return agent;
+}
+
 /**
  * fetch with an SSRF pre-check, connect-time address pinning, manual redirect
  * handling (each hop re-validated, max 5) and one overall deadline.
@@ -461,7 +482,10 @@ function getAgent() {
  * connect-time pin is the caller's problem.
  */
 async function guardedFetch(url, options = {}, timeoutMs = DEFAULT_TIMEOUT_MS, deps = {}) {
-  const doFetch = deps.fetch || ((u, o) => undiciFetch(u, { ...o, dispatcher: getAgent() }));
+  // With an outbound proxy, public targets (and names only the proxy can resolve) are tunnelled;
+  // the policy below is unchanged for everything that resolves here. `deps.proxyRouter` is a test seam.
+  const router = deps.proxyRouter || proxyModule().router();
+  const doFetch = deps.fetch || ((u, o) => undiciFetch(u, { ...o, dispatcher: router.enabled ? getProxyAgent(router) : getAgent() }));
   const signal = AbortSignal.timeout(timeoutMs);
   let current;
   try {
@@ -474,11 +498,18 @@ async function guardedFetch(url, options = {}, timeoutMs = DEFAULT_TIMEOUT_MS, d
     if (current.protocol !== 'http:' && current.protocol !== 'https:') {
       throw new EgressBlockedError(current.protocol, 'only http(s) is allowed');
     }
-    await assertAllowedHost(current.hostname.replace(/^\[|\]$/g, ''), { lookup: deps.lookup });
+    const hopHost = current.hostname.replace(/^\[|\]$/g, '');
+    // route() applies the same address policy to a literal and to every resolved address, and
+    // refuses metadata names, before any proxy is contacted. A direct target is then checked as always.
+    const viaProxy = router.enabled && (await router.route(hopHost, { check: guardedCheck })).via === 'proxy';
+    if (!viaProxy) await assertAllowedHost(hopHost, { lookup: deps.lookup });
     let res;
     try {
       res = await doFetch(current.toString(), opts);
     } catch (error) {
+      // fetch reports "fetch failed" and hides the reason in `cause`: a failed proxy hop must be named.
+      const proxyError = router.enabled ? proxyModule().proxyErrorOf(error) : null;
+      if (proxyError) throw proxyError;
       if (error.name === 'TimeoutError' || error.name === 'AbortError') {
         throw new Error(`request to ${url} timed out after ${timeoutMs}ms`, { cause: error });
       }

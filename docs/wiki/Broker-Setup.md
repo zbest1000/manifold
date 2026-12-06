@@ -200,6 +200,13 @@ The connection form takes four transports:
 | `ws` | WebSocket | set the **path** — there is no universal default (Mosquitto `9001`, EMQX `8083/mqtt`, proxies `443`); Manifold defaults to `/mqtt` |
 | `wss` | WebSocket over TLS | same path rule |
 
+**Behind a corporate proxy.** A cloud broker that cannot be reached directly connects through an
+HTTP proxy once `MANIFOLD_PROXY` is set on the server; all four transports are tunnelled, and TLS is
+still verified against the broker. Brokers on `localhost` or the LAN keep connecting directly. A
+tunnelled broker shows *Route: via proxy host:port* in its security posture, and an error says
+whether the proxy or the broker refused. Many proxies allow port 443 only, where `wss` (or `mqtts`
+on 443) is the transport to try. Settings and errors: [Operations](Operations#behind-a-proxy).
+
 **MQTT 5** is opt-in per broker. On a v5 session, user properties, content
 type, response topic, and correlation data show up on inbound messages, and
 user properties / content type / response topic can be set when publishing.

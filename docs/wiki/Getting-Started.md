@@ -169,6 +169,7 @@ The common ones are below; every variable the server reads, with its default, is
 | `MANIFOLD_ALLOW_PRIVATE_TARGETS` | `1` = let the scanner and outbound clients reach RFC1918/LAN (needed for Discovery and for PLCs on a plant network; fail-closed by default; loopback and cloud metadata always blocked) |
 | `MANIFOLD_ALLOW_LOOPBACK_DEVICES` | `1` = device drivers may target `127.0.0.0/8` / `::1` (local simulators only; off by default) |
 | `MANIFOLD_METRICS_PUBLIC` | `1` = leave `/metrics` open when auth is on |
+| `MANIFOLD_PROXY` | Outbound HTTP proxy for brokers, historians, webhooks and URL devices on public addresses: `http://[user:password@]host:port` — see [Operations](Operations#behind-a-proxy) |
 | `MANIFOLD_DATA_DIR` | Data directory (profiles, history, outbox spill, audit, OPC UA PKI) |
 | `MANIFOLD_NO_RESTORE` | `1` = don't reconnect saved profiles on boot |
 | `CLIENT_URL` | Allowed CORS origin (default `http://localhost:3000`) |

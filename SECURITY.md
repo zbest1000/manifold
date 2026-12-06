@@ -78,6 +78,31 @@ instance beyond your own machine:
   admin token can make the server connect to any other host it can reach through
   those three paths, internal services included, so protect admin tokens and use
   network policy.
+- **An outbound proxy is trusted with names and with plaintext.** With `MANIFOLD_PROXY` set,
+  connections to public addresses (MQTT brokers, historians, webhooks, i3X/CESMII/broker-admin
+  requests, URL devices) go through that HTTP proxy as `CONNECT host:port` tunnels. What stays the
+  same: loopback, private and no-proxy targets connect directly with the checks and address pinning
+  described above; link-local and cloud-metadata targets (by address, by resolved address or by
+  name) are refused **before** the proxy is contacted; the private and loopback rules for devices,
+  webhooks and the HTTP clients still apply; and TLS to the broker or historian is verified end to
+  end inside the tunnel. What is different, and is the residual risk:
+  - The proxy is given the host **name** and resolves it itself. Manifold checks the addresses the
+    name resolves to on its own machine, but the address the proxy connects to can differ
+    (split-horizon DNS, a changed answer), so for proxied connections the address is not pinned.
+  - A name the Manifold machine **cannot resolve** is handed to the proxy unchecked, because on
+    networks with a proxy only the proxy can resolve public names. Whether such a name leads to an
+    internal or metadata address is then the proxy's decision. Configure the proxy to refuse
+    internal and metadata destinations; most do by default.
+  - The proxy sees every tunnel's destination host and port, and the full content of unencrypted
+    protocols (`mqtt`, `ws`, `http`), including their passwords. Use `mqtts`, `wss` and `https`.
+  - The proxy password is sent to the proxy with Basic authentication: in the clear for an
+    `http://` proxy. Use an `https://` proxy (with `MANIFOLD_PROXY_CA` for a private CA) where the
+    path to the proxy is not trusted. The password comes from the environment or the settings file
+    (keep that file private); it is never logged, returned by the API, exported or shown.
+  - Device drivers run in child processes that inherit the server's environment, including
+    `MANIFOLD_PROXY`.
+  `HTTPS_PROXY`/`HTTP_PROXY` are not read, so a machine-wide proxy variable cannot redirect
+  Manifold's connections. OPC UA, fieldbus and UDP drivers and Discovery never use the proxy.
 - **A stored secret never follows an address change.** Editors keep a stored password,
   token or community when the field is left blank, because the API never shows it.
   When the scheme, host or port changes (for a URL: its origin) and no new secret is
