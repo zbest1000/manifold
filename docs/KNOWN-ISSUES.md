@@ -1,6 +1,6 @@
 # Known issues
 
-What is still open in Manifold 1.1.0, checked against the code. Fixed defects are in the
+What is still open in Manifold 1.2.0, checked against the code. Fixed defects are in the
 [CHANGELOG](../CHANGELOG.md); how to report a security problem is in [SECURITY.md](../SECURITY.md).
 
 ## Not verified
@@ -17,11 +17,12 @@ What is still open in Manifold 1.1.0, checked against the code. Fixed defects ar
   every route in both themes, `client/e2e/`) and by the keyboard paths the specs drive.
 - **The public test-broker presets** on the broker form (EMQX, HiveMQ, Mosquitto) were written from
   memory, not checked against the operators' current documentation.
-- **The release pipeline has never run.** `.github/workflows/release.yml` was never executed end to
-  end; the first `v1.1.0` tag is its first test ([RELEASING](RELEASING.md)). The release archives it
-  now attaches are built and checked by the same scripts that ran locally
-  (`scripts/package-release.mjs`, `scripts/verify-release-bundle.mjs`), but the upload to a GitHub
-  Release has not run.
+- **The published image and archives were not run on a real machine.** The release workflow ran end
+  to end for `v1.1.0`: the image is on GHCR and the archives match `SHA256SUMS`
+  ([RELEASING](RELEASING.md)). Nobody has yet installed from them on a real machine.
+- **The outbound proxy was checked only against a simulator** written with it, not against a real
+  corporate proxy (Squid, Zscaler, an authenticating proxy) or a real cloud broker. OPC UA cannot use
+  the proxy.
 - **The service installers were not run on their target systems.** `service/windows/` was never run
   on Windows and `service/macos/` never on macOS (both written and reviewed on Linux; no PowerShell
   was available to check the scripts' syntax). `service/linux/manifold.service` passed

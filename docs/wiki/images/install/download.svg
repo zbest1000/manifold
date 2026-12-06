@@ -54,7 +54,7 @@
 <rect class="f-soft" x="106" y="34" width="452" height="28" rx="14"/>
 <text class="sm mono m" x="122" y="53.500">github.com/zbest1000/manifold/releases</text>
 
-<text class="b lg" x="48" y="112">Manifold 1.1.0</text>
+<text class="b lg" x="48" y="112">Manifold 1.2.0</text>
 <rect class="s2 c-good f-goods" x="222" y="92" width="74" height="26" rx="13"/>
 <text class="sm b g mid" x="259" y="110.500">Latest</text>
 <text class="b m" x="48" y="156">Assets</text>
@@ -62,13 +62,13 @@
 <!-- tar.gz -->
 <rect class="s c-acc f-accs" x="44" y="172" width="512" height="56" rx="12"/>
 <circle class="f-good" cx="72" cy="200" r="13"/><path class="s c-on" d="M65.500 200.500L70.500 205.500L79 195"/>
-<text class="mono b sm" x="98" y="205.500">manifold-1.1.0.tar.gz</text>
+<text class="mono b sm" x="98" y="205.500">manifold-1.2.0.tar.gz</text>
 <text class="sm b a end" x="540" y="205.500">Linux, macOS</text>
 
 <!-- zip -->
 <rect class="s c-acc f-accs" x="44" y="240" width="512" height="56" rx="12"/>
 <circle class="f-good" cx="72" cy="268" r="13"/><path class="s c-on" d="M65.500 268.500L70.500 273.500L79 263"/>
-<text class="mono b sm" x="98" y="273.500">manifold-1.1.0.zip</text>
+<text class="mono b sm" x="98" y="273.500">manifold-1.2.0.zip</text>
 <text class="sm b a end" x="540" y="273.500">Windows</text>
 
 <!-- SHA256SUMS -->

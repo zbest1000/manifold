@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-06
+
 ### Added
 
 - **Outbound proxy.** Set `MANIFOLD_PROXY` (`http://[user:password@]host:port`, or `https://`) and cloud MQTT
@@ -19,7 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - An InfluxDB or Timebase historian over HTTPS with *Verify TLS certificate* off or a custom CA failed every
-  request with `fetch failed`.
+  request with `fetch failed`. This defect is in 1.1.0; update if you use such a historian.
 
 ### Maintenance
 

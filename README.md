@@ -117,7 +117,7 @@ The image serves the API and the built UI from one container. Without a token th
 ```bash
 docker run -p 5000:5000 -v manifold-data:/data \
   -e MANIFOLD_AUTH_TOKEN=$(openssl rand -hex 24) \
-  ghcr.io/zbest1000/manifold:1.1.0
+  ghcr.io/zbest1000/manifold:1.2.0
 # open http://localhost:5000 and enter the token on the unlock screen
 ```
 
@@ -130,7 +130,7 @@ To try everything without your own equipment, `docker compose up --build` starts
 Each release has `manifold-<version>.tar.gz` (Linux, macOS) and `manifold-<version>.zip` (Windows), which need only Node.js 20.19 or newer, and `SHA256SUMS`. On Linux with systemd:
 
 ```bash
-tar -xzf manifold-1.1.0.tar.gz && cd manifold-1.1.0
+tar -xzf manifold-1.2.0.tar.gz && cd manifold-1.2.0
 sudo ./service/linux/install.sh    # installs, starts at boot, prints the address and the access token
 ```
 

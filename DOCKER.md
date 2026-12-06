@@ -168,7 +168,7 @@ container, so always pass a token:
 ```bash
 docker run -p 5000:5000 -v manifold-data:/data \
   -e MANIFOLD_AUTH_TOKEN=$(openssl rand -hex 24) \
-  ghcr.io/zbest1000/manifold:1.1.0
+  ghcr.io/zbest1000/manifold:1.2.0
 ```
 
 Deployment notes (reverse proxy, private targets, the data volume) are in
