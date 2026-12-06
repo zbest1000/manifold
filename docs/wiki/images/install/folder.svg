@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" class="ig" width="600" height="600" viewBox="0 0 600 600" role="img" aria-labelledby="t d">
 <title id="t">What is inside the unpacked folder</title>
-<desc id="d">A folder tree for manifold-1.1.0. Three items matter to you: INSTALL.txt, the short instructions; service, the installers for Linux, Windows, macOS and Docker; and bin, which starts Manifold by hand. manifold.env.example explains every setting. The folders server and client are the program and the web page: leave them as they are. VERSION, LICENSE and CHANGELOG.md are for reference.</desc>
+<desc id="d">A folder tree for manifold-1.2.0. Three items matter to you: INSTALL.txt, the short instructions; service, the installers for Linux, Windows, macOS and Docker; and bin, which starts Manifold by hand. manifold.env.example explains every setting. The folders server and client are the program and the web page: leave them as they are. VERSION, LICENSE and CHANGELOG.md are for reference.</desc>
 <style>
 /* One style block, identical in every install-guide figure. Colours are the application's tokens
    (client/src/index.css): light by default, dark when the viewer prefers dark. */
@@ -49,7 +49,7 @@
 <rect class="bg" x="1" y="1" width="598" height="598" rx="18"/>
 <!-- root folder -->
 <path class="s f-accs c-acc" d="M36 40h28l8 10h36a6 6 0 0 1 6 6v20a6 6 0 0 1 -6 6H36a6 6 0 0 1 -6 -6V46a6 6 0 0 1 6 -6Z"/>
-<text class="mono b" x="130" y="68">manifold-1.1.0</text>
+<text class="mono b" x="130" y="68">manifold-1.2.0</text>
 <text class="sm m end" x="570" y="68">the unpacked folder</text>
 
 <!-- trunk -->

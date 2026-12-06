@@ -17,7 +17,7 @@
 services:
   manifold:
     # Pinned to a release: upgrades are a deliberate edit of this line.
-    image: ghcr.io/zbest1000/manifold:1.1.0
+    image: ghcr.io/zbest1000/manifold:1.2.0
     container_name: manifold
     restart: unless-stopped
     # Docker's init as PID 1 (signals, zombie reaping). The image also has tini; both together are fine.
