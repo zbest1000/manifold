@@ -15,8 +15,8 @@
     "docs:shots": "node scripts/capture-docs.js"
   },
   "dependencies": {
-    "@fontsource-variable/ibm-plex-sans": "^5.3.0",
-    "@fontsource/ibm-plex-mono": "^5.3.0",
+    "@fontsource-variable/ibm-plex-sans": "^5.3.1",
+    "@fontsource/ibm-plex-mono": "^5.3.2",
     "@tailwindcss/postcss": "^4.3.5",
     "clsx": "^2.1.1",
     "d3-drag": "^3.0.1",
