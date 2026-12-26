@@ -25,14 +25,14 @@ must not work around them.
 
 | Failure seen in the field | Rule |
 |---|---|
-| A frozen value keeps Good quality after updates stop | Quality is part of every sample and of change detection. When the connection is lost every tag goes Bad (`disconnected`) — *runtime* |
+| A frozen value keeps Good quality after updates stop | Quality is part of every sample and of change detection. When the connection is lost every tag goes Bad (`disconnected`) (*runtime*) |
 | A late reply is matched to the next request, so values are silently wrong | After a timeout the socket is destroyed, never reused. A driver validates every reply against its request (Modbus transaction id, unit and function code; S7 PDU reference; CIP sender context; BACnet invoke id and source; SNMP request id) and reports a mismatch as fatal |
-| A driver crash takes the host application down | Drivers run in child processes; the main server never loads driver code — *runtime* |
-| Reconnect that never recovers after a power cycle or download | One connection state machine per device: jittered backoff from 1 s to 60 s, no retry cap — *runtime* |
+| A driver crash takes the host application down | Drivers run in child processes; the main server never loads driver code (*runtime*) |
+| Reconnect that never recovers after a power cycle or download | One connection state machine per device: jittered backoff from 1 s to 60 s, no retry cap (*runtime*) |
 | Too many connections exhaust the PLC | Exactly one connection per device, shared by all poll groups, closed in order (Forward Close before FIN for CIP) |
-| Polling faster than the device can answer | One cycle per poll group at a time and one request in flight; an overrun is skipped and counted, never queued; repeated overruns slow the group down and say so — *runtime* |
-| One bad item fails a whole batch | `execute` returns per-item status. A permanent refusal of a batch is bisected to the offending tag, which is quarantined and retried every minute — *runtime*, using the driver's `bisect` |
-| One dead unit behind a gateway stalls the others | Per-unit circuit breakers for requests that carry a `unitId` — *runtime* |
+| Polling faster than the device can answer | One cycle per poll group at a time and one request in flight; an overrun is skipped and counted, never queued; repeated overruns slow the group down and say so (*runtime*) |
+| One bad item fails a whole batch | `execute` returns per-item status. A permanent refusal of a batch is bisected to the offending tag, which is quarantined and retried every minute (*runtime*, using the driver's `bisect`) |
+| One dead unit behind a gateway stalls the others | Per-unit circuit breakers for requests that carry a `unitId` (*runtime*) |
 | Decoding errors that look like data (word order, 0/1-based addresses, packed BOOLs) | Nothing is inferred: register table, wire offset, byte order and word order are separate fields, and `probe` shows the raw bytes with the candidate decodings. Structured types come from the device's own description (a Logix template), never from summed member sizes |
 | A tag dump: raw PLC addresses as UNS topics | The device address and the UNS name are separate; the mapping editor never proposes an address as a name and flags names that look like one |
 
@@ -182,7 +182,7 @@ with the same encoders (`server/services/deviceIdentify.js`).
 ## Why it is built this way
 
 - **Own protocol clients, not libraries.** The failures that matter (late replies, reconnects,
-  timeouts) are exactly where the common Node libraries had open bugs, and the runtime owns those
+  timeouts) are where the common Node libraries had open bugs, and the runtime owns those
   concerns anyway. The read-only subsets are small, and an encoder we write can enforce an
   allowlist. The EtherNet/IP evaluation of existing libraries is recorded in
   `server/drivers/eip/NOTES.md`. GPL-licensed libraries cannot be linked into this MIT project.

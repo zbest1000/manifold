@@ -1,6 +1,6 @@
-# 🗄️ Historians
+# Historians
 
-> **Goal:** every sample that matters lands in a time-series database — and a
+> **Goal:** every sample that matters lands in a time-series database, and a
 > historian outage delays data instead of deleting it.
 
 Historians are configured under **Pipelines → Historians**. Pipelines and the
@@ -9,19 +9,27 @@ recorder never write to a database directly: everything passes through a
 
 ![Historians tab with store-and-forward status](images/historians.png)
 
-> *Each historian row shows its live store-and-forward state in plain words, with the counters beside it.*
-
 **The Historians tab.** One row per historian: the name and type, the endpoint (`url`, dataset, org and bucket, or
 database), whether credentials are stored on the server (the secret itself is never shown again), a **State** and
-the counters **Admitted** (taken into the local buffer from routes, recordings and mappings), **Delivered** (written
-by the historian), **Pending** (admitted but not delivered yet: in memory or on disk), **Spilled** (the on-disk
-buffer size while the historian is unreachable), **Rejected** (refused for good, kept in a dead-letter file) and
-**Skipped** (had no usable value, so nothing was sent); each header explains itself on hover. The state reads *Healthy*, *No traffic yet*, *Buffering* (points are
-waiting or on disk), *Retrying* (the last write failed; the error is shown), *Dropping points* (the offline buffer is full
-and the drop policy is discarding) or *Rejecting points* (the historian refused some for good). **Test** writes one real
-point (`manifold/connection-test`) and answers *Test write succeeded* or *Test write failed* with the reason; the
-pencil edits (a stored secret is kept when you leave its field empty); **Add historian** opens the form (**Type**, **Name**,
-the connection fields of that type, and **When the offline buffer is full**: *newest* or *oldest*).
+these counters. Each header explains itself on hover.
+
+| Counter | Meaning |
+|---|---|
+| **Admitted** | taken into the local buffer from routes, recordings and mappings |
+| **Delivered** | written by the historian |
+| **Pending** | admitted but not delivered yet: in memory or on disk |
+| **Spilled** | the on-disk buffer size while the historian is unreachable |
+| **Rejected** | refused for good, kept in a dead-letter file |
+| **Skipped** | had no usable value, so nothing was sent |
+
+The state reads *Healthy*, *No traffic yet*, *Buffering* (points are waiting or on disk), *Retrying* (the last write
+failed; the error is shown), *Dropping points* (the offline buffer is full and the drop policy is discarding) or
+*Rejecting points* (the historian refused some for good).
+
+**Test** writes one real point (`manifold/connection-test`) and answers *Test write succeeded* or *Test write failed*
+with the reason. The pencil edits (a stored secret is kept when you leave its field empty). **Add historian** opens the
+form: **Type**, **Name**, the connection fields of that type, and **When the offline buffer is full** (*newest* or
+*oldest*).
 
 **Deleting a historian that is in use is refused.** If a pipeline route, a recording or a mapping's direct historian
 target still writes to it, deleting answers with a *"<name>" is still in use* dialog that names them (the API returns
@@ -46,18 +54,18 @@ flowchart LR
   backlog exists, live points are never sent ahead of it: if the backlog can't
   be drained they are appended **behind** it on disk. This matters for
   Timebase, which may ignore a point older than a tag's newest one.
-- Every bound is explicit and visible — queue depth, spill bytes, and drop
-  counts on the Historians tab and in `/metrics`. Nothing is dropped silently.
+- Every bound is visible: queue depth, spill bytes and drop counts are on the
+  Historians tab and in `/metrics`. Nothing is dropped silently.
 - A batch the historian **permanently rejects** (HTTP 4xx other than 408/429
   and the credential errors 401/403; Postgres data or integrity errors) does
   not block the queue. It is split (bounded extra requests) to isolate the bad
-  points, which go to a **dead-letter file** (capped at 5 MiB, counted in the
-  historian's stats as `deadLettered` and shown in the **Rejected** column; it is not a Prometheus series); the rest is delivered. Credential errors (401/403) do the
-  opposite: the backlog waits for you to fix the token, it is not discarded.
+  points, which go to a **dead-letter file**; the rest is delivered. The file is
+  capped at 5 MiB. Its points are counted in the historian's stats as
+  `deadLettered` and shown in the **Rejected** column; there is no Prometheus
+  series for them. Credential errors (401/403) do the opposite: the backlog
+  waits for you to fix the token and is not discarded.
 - The memory queue holds 5,000 points; beyond that the oldest queued points
   spill. Writes are asynchronous and serialized per historian.
-- Use the **Test** button after configuring — it writes one real point
-  and reports the outcome.
 
 ### Where the spill lives
 
@@ -68,11 +76,12 @@ Under `MANIFOLD_DATA_DIR/outbox/`, per historian:
 | `<id>.<seq>.seg` | append-only JSONL segments, one point per line, rotated at 4 MiB |
 | `<id>.cursor` | how many bytes of the oldest segment are already delivered; written atomically (temp file, fsync, rename), so a crash re-sends at most a batch (**at-least-once**) and never loses or half-writes the spill |
 | `<id>.deadletter.jsonl` | permanently rejected points (capped at 5 MiB) |
-| `<id>.jsonl` | **legacy** single-file spill written by builds from before the first release: read first, never appended to, so upgrading needs no conversion |
+| `<id>.jsonl` | **legacy** single-file spill written by builds from before the first release: read first, never appended to |
 
-> 💡 **Choosing a drop policy:** *newest* (default) preserves the beginning of
-> an outage — useful for post-mortems. *Oldest* keeps the freshest data —
-> what most dashboards want. Set it per historian.
+> **Choosing a drop policy.** *newest* (default) drops incoming points and so
+> preserves the beginning of an outage, which is useful for post-mortems.
+> *Oldest* keeps the freshest data, which is what most dashboards want. Set it
+> per historian.
 
 ## Backend setup
 
@@ -85,7 +94,7 @@ Under `MANIFOLD_DATA_DIR/outbox/`, per historian:
 | Token | a write-scoped API token |
 | Measurement | optional, default `manifold` |
 
-> 💡 Only a real finite number (or a string that is plainly a decimal number)
+> Only a real finite number (or a string that is plainly a decimal number)
 > writes the `value` field. Everything else, including `true`/`false`, writes
 > a separate `raw` string field; `null` carries no information and is skipped
 > (and counted). A topic that alternates types can never cause Influx's
@@ -108,8 +117,9 @@ Under `MANIFOLD_DATA_DIR/outbox/`, per historian:
 
 On first write, Manifold creates the table (`ts, topic, value, raw, quality`,
 indexed; `value` holds only real numbers, `raw` the text of every non-null
-value, and a Bad sample with no value is stored as NULL plus its quality) and promotes it to a **hypertable** when the TimescaleDB extension is
-present — plain PostgreSQL works without promotion. Connections are pooled
+value, and a Bad sample with no value is stored as NULL plus its quality) and
+promotes it to a **hypertable** when the TimescaleDB extension is present.
+Plain PostgreSQL works without promotion. Connections are pooled
 with bounded timeouts: a database outage becomes a write error (which spills),
 never a hung process.
 
@@ -120,7 +130,7 @@ never a hung process.
 | URL | `http://historian-host:4511` |
 | Dataset | target dataset (auto-created on first write) |
 | API key | optional |
-| Write path | optional override — confirm against `:4511/api/help` |
+| Write path | optional override; confirm against `:4511/api/help` |
 
 Writes are TVQ samples: value, ISO timestamp and the quality that travelled
 with the data (Bad is preserved, not coerced). Each tag's samples are sent
@@ -135,13 +145,13 @@ A pipeline that writes an **envelope** topic stores the JSON wrapper as text
 unless you add a `numeric` transform with `field: "v"`; the direct target of a
 binding stores the number itself.
 
-> ℹ️ Timebase has no tag-listing API, so the Trends tag *search* is off for
-> it — type the exact tag path instead. Querying works for all three
+> Timebase has no tag-listing API, so the Trends tag *search* is off for
+> it: type the exact tag path instead. Querying works for all three
 > backends.
 
 ## Where the data comes from
 
-- **Pipelines** with a historian target — see [Pipelines and Models](Pipelines-and-Models).
+- **Pipelines** with a historian target (see [Pipelines and Models](Pipelines-and-Models)).
   A pipeline carries the source timestamp and quality of the message when the
   payload has them (TVQ envelope, Sparkplug), rather than stamping arrival time.
 - **Device tags**: publish them to the UNS with a mapping
@@ -180,22 +190,25 @@ flowchart LR
   axis, and the series list says which axis each one uses. **Normalize** scales every series to its own range (one axis in
   % of range; the readout keeps the real value and unit); it is forced on with more than two units.
 - Historian and recording queries are downsampled **on the server**: at most 1000 points per series, so a week of 1 Hz data
-  charts instantly. Gaps from real outages are drawn as gaps, not bridged by straight lines; Bad-quality samples are marked.
+  charts quickly. Gaps from real outages are drawn as gaps, not bridged by straight lines; Bad-quality samples are marked.
 - **Auto refresh** (off by default) re-queries every 30 s while the tab is visible; **Refresh** does it now. The time axis
   names its time zone.
 
-- **Export CSV** saves the shown tags and range. Choose **CSV: as charted (bucketed)** for the points the chart draws
-  (at most 1000 per series; denser data averaged per interval with the quality rules above) or **CSV: raw samples** for
-  every stored sample (Live is always raw: the recent message buffer). The file name says which
-  (`manifold-trends-raw-<from>-<to>.csv` / `manifold-trends-bucketed-...`), and so do its first lines, which start with `#`
-  and also name the source, the range and the quality scale. Then: a `time` column (ISO 8601 UTC with milliseconds), and per
-  tag a value column headed `<tag> (<unit>)` and a `<tag> quality` column (OPC code; `<code> partial` for a bucket that
-  mixed Bad and usable samples). Samples of several tags at the same time share a row; an empty cell means that tag had no
-  sample then, and a Bad sample has an empty value with its quality. InfluxDB stores no quality, so its quality cells are
-  empty. The file is streamed from the server (`GET /api/trends/export.csv`): raw historian data is read in pages
-  (TimescaleDB 10,000 rows at a time, InfluxDB and Timebase one hour at a time) and a recording straight from its file, so a
-  long range is never held in memory. An export stops at 1,000,000 rows (`MANIFOLD_EXPORT_MAX_ROWS`) with a `# Truncated`
-  line. Without an API token the browser saves the stream directly; with one the file is fetched with the token first.
-  Spreadsheet formulas are neutralised in header cells (a tag starting with `=` gets a leading `'`).
+**Export CSV** saves the shown tags and range. Choose **CSV: as charted (bucketed)** for the points the chart draws
+(at most 1000 per series; denser data averaged per interval with the quality rules above) or **CSV: raw samples** for
+every stored sample (Live is always raw: the recent message buffer). The file name says which
+(`manifold-trends-raw-<from>-<to>.csv` / `manifold-trends-bucketed-...`), and so do its first lines, which start with `#`
+and also name the source, the range and the quality scale.
 
-> 💡 Trends is also how you verify a pipeline to historian route end to end: if the tag appears in the tag search, it landed.
+The columns are `time` (ISO 8601 UTC with milliseconds) and, per tag, a value column headed `<tag> (<unit>)` and a
+`<tag> quality` column (OPC code; `<code> partial` for a bucket that mixed Bad and usable samples). Samples of several
+tags at the same time share a row. An empty cell means that tag had no sample then, and a Bad sample has an empty value
+with its quality. InfluxDB stores no quality, so its quality cells are empty. Spreadsheet formulas are neutralised in
+header cells (a tag starting with `=` gets a leading `'`).
+
+The file is streamed from the server (`GET /api/trends/export.csv`). Raw historian data is read in pages (TimescaleDB
+10,000 rows at a time, InfluxDB and Timebase one hour at a time) and a recording straight from its file, so a long range
+is never held in memory. An export stops at 1,000,000 rows (`MANIFOLD_EXPORT_MAX_ROWS`) with a `# Truncated` line.
+Without an API token the browser saves the stream directly; with one the file is fetched with the token first.
+
+> Trends is also how you verify a pipeline to historian route end to end: if the tag appears in the tag search, it landed.

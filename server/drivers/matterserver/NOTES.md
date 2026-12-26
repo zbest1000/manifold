@@ -1,4 +1,4 @@
-# Matter Server driver (`matter-server`) — notes
+# Matter Server driver (`matter-server`): notes
 
 Status: **experimental, not verified against real hardware or a real Matter Server.** Tested
 against `server/test/support/matterServerSimulator.js` only.
@@ -83,7 +83,7 @@ The user's tag type (`number`, `bool`, `string`, `json`) overrides the table.
 - **int64 values** may arrive as JSON numbers beyond 2^53 or as text; text is parsed, precision
   beyond 2^53 is lost.
 - **matter.js server differences** (per its README): `attribute_subscriptions` always empty,
-  extra `endpoint_parents` field — neither is used.
+  extra `endpoint_parents` field. Neither is used.
 - **Large installations**: the node dump is one message. Frame and message caps default to
   32 MB (`maxMessageMB`); a larger message closes the connection with 1009 and the device shows
   the reason. The WebSocket client (`../common/wsClient.js`) also caps a message at 4,096 fragments

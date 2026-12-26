@@ -29,7 +29,7 @@ and installs the server's dependencies); later starts are fast.
 The demo runs **without a token**. The `app` service sets `MANIFOLD_HOST=0.0.0.0` so the server
 listens on every interface inside the container, and the port mapping `127.0.0.1:5000:5000` keeps
 it on your machine's loopback. Because the server is not bound to loopback, its check that
-refuses requests with a non-loopback `Host` header does not apply, so do not leave the demo
+refuses requests with a non-loopback `Host` header does not apply. Do not leave the demo
 running while you browse untrusted sites, and never widen the port mapping without a token.
 
 To require a token, uncomment `MANIFOLD_AUTH_TOKEN` on the `app` service, recreate it
@@ -52,10 +52,15 @@ The app then connects to:
 
 The traffic generator publishes plain JSON under `factory/`, `building/`, `energy/` and similar
 roots, and Sparkplug B for the edge nodes `Plant1/Line1`, `Plant1/Line2` and `Plant2/PackHall`.
-The pages to look at first: **Topics** and **UNS** (the live namespace, Sparkplug included),
-**Flows** (producers and consumers), **Devices** (three devices online with live values and
-Probe), **Tags** (the two mappings on the Mappings tab), **OPC UA** (browse and monitor the
-OPC-PLC address space) and **Trends**.
+
+Pages to look at first:
+
+- **Topics** and **UNS**: the live namespace, Sparkplug included.
+- **Flows**: producers and consumers.
+- **Devices**: three devices online with live values and Probe.
+- **Tags**: the two mappings on the Mappings tab.
+- **OPC UA**: browse and monitor the OPC-PLC address space.
+- **Trends**.
 
 Seeding happens only when `profiles.json` does not exist yet. `docker compose down -v` wipes the
 volume, and the next start seeds again.
@@ -74,10 +79,10 @@ The app runs inside the compose network, so use the service names as hosts:
 
 ## Simulated devices
 
-`device-sim` runs `server/tools/simulators.js` from the app image: the **same simulators the test
-suite uses** (`server/test/support/`), listening on every interface in the container, values
-changing every second. They are test doubles, not real devices: they accept write function codes
-so the tests can count them, and they say nothing about real firmware.
+`device-sim` runs `server/tools/simulators.js` from the app image. These are the simulators the
+test suite uses (`server/test/support/`), listening on every interface in the container, with
+values that change every second. They are test doubles: they accept write function codes so the
+tests can count them, and they say nothing about real firmware.
 
 `device-sim` resolves to a private address on the compose network, and device targets pass the
 egress guard, which refuses private addresses by default. The `app` service sets
@@ -155,9 +160,9 @@ docker compose down                # stop
 docker compose down -v             # stop and wipe the app-data volume (the next start seeds again)
 ```
 
-The compose file and the commands its services run were checked without a Docker daemon (the
-image build and `docker compose up` itself have not been run); if something is off,
-`docker compose logs app` and `docker compose logs device-sim` are the first places to look.
+The image build and `docker compose up` for this stack have not been run: the compose file and
+the commands its services run were checked without a Docker daemon. If something fails, look at
+`docker compose logs app` and `docker compose logs device-sim` first.
 
 ## Production image
 

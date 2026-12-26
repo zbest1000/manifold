@@ -1,11 +1,10 @@
-# S7 driver — Verify on real hardware
+# S7 driver: verify on real hardware
 
-Everything below was implemented from public protocol descriptions (Wireshark
+The driver is implemented from public protocol descriptions (Wireshark
 S7comm dissector, Apache PLC4X S7 docs, Snap7 docs, G. Miru's S7 write-ups)
-and checked only against `server/test/support/s7Simulator.js`, which was
-written together with the driver. Each item needs a capture (Wireshark, `s7comm`
-filter) or an observation on a real CPU before the driver leaves
-"experimental".
+and checked only against `server/test/support/s7Simulator.js`. Each item
+below needs a capture (Wireshark, `s7comm` filter) or an observation on a real
+CPU before the driver leaves "experimental".
 
 1. **PDU accounting.** The planner assumes the negotiated PDU size covers the
    S7 header + parameters + data (not TPKT/COTP), a 10-byte request header +

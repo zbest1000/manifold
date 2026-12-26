@@ -1,4 +1,4 @@
-# 🔧 Devices and Drivers
+# Devices and Drivers
 
 > **Goal:** read PLCs, controllers, meters, building automation, network gear and sensors directly,
 > see whether they are healthy, and turn their tags into values you can map into the UNS.
@@ -8,8 +8,8 @@ Manifold already speaks OPC UA. If the device has an OPC UA server you can
 license and use, prefer it: it carries types, names and authentication. The
 drivers here are for the many devices that only speak other protocols.
 
-This page is the reference for adding and running devices: start with the table below and
-[The Devices page](#the-devices-page), then read the section for your protocol.
+Start with the table below and [The Devices page](#the-devices-page), then read the section for
+your protocol.
 
 **Contents:** [Drivers at a glance](#drivers-at-a-glance) · [Concepts](#concepts) ·
 [The Devices page](#the-devices-page) · [Common to every driver](#common-to-every-driver) ·
@@ -34,16 +34,16 @@ This page is the reference for adding and running devices: start with the table 
 | [Matter](Bridge-Servers) via Matter Server | `matter-server` | experimental | WebSocket 5580, path `/ws` | **Import from server** | six allow-listed read commands |
 | [Z-Wave](Bridge-Servers) via Z-Wave JS Server | `zwave-js` | experimental | WebSocket 3000 | **Import from server** | five allow-listed read commands, answered from the server's cache |
 
-**What "experimental" means.** Every driver except Modbus TCP carries the same notice in these
-docs and an **Experimental** badge in the UI: **Experimental — not verified on real hardware.** It was checked only against an in-process
-simulator in `server/test/support/`, written together with the driver. The simulators show that
-driver and simulator agree, not that either matches real firmware. Each driver's `NOTES.md` lists
-the deviations it handles, what is not supported and what to confirm on a real device; the ordered
-procedure is [Verifying on real hardware](Verifying-on-Real-Hardware). Modbus TCP is called
-"supported" only because it is the simplest protocol and the best tested against its simulator;
-**it has not been run against real devices either.**
+**What "experimental" means.** Every driver except Modbus TCP is marked **Experimental: not
+verified on real hardware** in these docs and carries an **Experimental** badge in the UI. Each
+was checked only against an in-process simulator in `server/test/support/`. A simulator shows that
+the driver and the simulator agree; it does not show that either matches real firmware. Each
+driver's `NOTES.md` lists the deviations it handles, what is not supported and what to confirm on
+a real device. The ordered procedure is [Verifying on real hardware](Verifying-on-Real-Hardware).
+Modbus TCP is called "supported" because it is the simplest protocol and the best tested against
+its simulator. **It has not been run against real devices either.**
 
-Matter and Z-Wave are read through their bridge servers; they have their own page,
+Matter and Z-Wave are read through their bridge servers and have their own page,
 [Matter and Z-Wave bridge servers](Bridge-Servers). Zigbee, Z-Wave, Tasmota, Shelly, Home
 Assistant and LoRaWAN devices that a bridge or gateway already publishes over MQTT are not polled
 by a driver at all: Manifold reads them from the broker (**Devices → IoT over MQTT**, see
@@ -188,7 +188,8 @@ MTConnect) report it as the sample's source time; the others, CoAP SenML include
 ### Egress: which addresses a device may use
 
 Device hosts pass the egress guard when you save, test or start a device (the
-Discovery scan checks every candidate address too, with the same flags; see above).
+Discovery scan checks every candidate address too, with the same flags; see
+[Which addresses may be scanned](#which-addresses-may-be-scanned)).
 Private networks are refused unless `MANIFOLD_ALLOW_PRIVATE_TARGETS=1` (the
 normal setting on a plant network). **Loopback is refused** unless
 `MANIFOLD_ALLOW_LOOPBACK_DEVICES=1`, which exists for local simulators and
@@ -242,9 +243,6 @@ What this does and does not mean:
   small PLC can still be loaded by an aggressive interval. Start slow.
 
 ## The drivers
-
-Each section has the same shape: status, what to set up on the device, the device settings, tag
-addresses and types, quality and errors, and what is not yet verified.
 
 ### Modbus TCP
 
@@ -317,15 +315,13 @@ unmapped register with an error. Ranges known to be unmapped can be listed under
 **Advanced → Unmapped register ranges** in the device form (`options.unmapped` in the API) and
 are never crossed.
 
-**Not yet verified.** **Modbus TCP** is tested against a fault-injecting simulator (late replies,
-  wrong transaction ids, dropped sockets, truncated frames, exceptions).
-  Interoperability with specific devices has not been surveyed: **no driver, Modbus
-  included, has been run against a real PLC**; the simulators were written together with
-  the drivers, so they show agreement, not correctness against firmware.
+**Not yet verified.** The driver is tested against a fault-injecting simulator (late replies,
+wrong transaction ids, dropped sockets, truncated frames, exceptions). **It has not been run
+against a real PLC**, and interoperability with specific devices has not been surveyed.
 
 ### Siemens S7
 
-> **Experimental — not verified on real hardware.** Transport: TCP 102. Browse: no (classic S7comm has no tag list). Driver notes: [`server/drivers/s7/NOTES.md`](https://github.com/zbest1000/manifold/blob/main/server/drivers/s7/NOTES.md).
+> **Experimental: not verified on real hardware.** Transport: TCP 102. Browse: no (classic S7comm has no tag list). Driver notes: [`server/drivers/s7/NOTES.md`](https://github.com/zbest1000/manifold/blob/main/server/drivers/s7/NOTES.md).
 
 Classic S7comm cannot read "optimized" data blocks or use symbolic names. To
 read a CPU, the PLC program has to allow it:
@@ -364,16 +360,16 @@ bytes apart, default 8), and reads are split to fit the PDU the CPU negotiates.
 Reads of a large value (bigger than one PDU) are several jobs, so the PLC can
 change it between them.
 
-**Not yet verified.** **S7**: [`server/drivers/s7/NOTES.md`](https://github.com/zbest1000/manifold/blob/main/server/drivers/s7/NOTES.md)
-  lists 14 items to confirm with a packet capture on a real CPU before the
-  driver leaves experimental: PDU accounting, items per request, return codes
-  for a missing DB or optimized access, how a CPU with PUT/GET off refuses,
-  rack/slot to TSAP, SZL layouts used for identity, string encoding and
-  date formats.
+**Not yet verified.** [`server/drivers/s7/NOTES.md`](https://github.com/zbest1000/manifold/blob/main/server/drivers/s7/NOTES.md)
+lists 14 items to confirm with a packet capture on a real CPU before the
+driver leaves experimental: PDU accounting, items per request, return codes
+for a missing DB or optimized access, how a CPU with PUT/GET off refuses,
+rack/slot to TSAP, SZL layouts used for identity, string encoding and
+date formats.
 
 ### EtherNet/IP (Logix)
 
-> **Experimental — not verified on real hardware.** Transport: TCP 44818. Browse: **Import from controller**. Driver notes: [`server/drivers/eip/NOTES.md`](https://github.com/zbest1000/manifold/blob/main/server/drivers/eip/NOTES.md).
+> **Experimental: not verified on real hardware.** Transport: TCP 44818. Browse: **Import from controller**. Driver notes: [`server/drivers/eip/NOTES.md`](https://github.com/zbest1000/manifold/blob/main/server/drivers/eip/NOTES.md).
 
 Tags are read by name. For each tag the controller's **External Access** must
 be *Read Only* or *Read/Write*; a tag set to *None* cannot be read and shows
@@ -401,16 +397,16 @@ controller's own template. EtherNet/IP tags have no `scale` or `offset`.
 (controller scope, program scope, UDT members, External Access); the Devices
 page's **Import from controller** is a tree over it.
 
-**Not yet verified.** **EtherNet/IP**: [`server/drivers/eip/NOTES.md`](https://github.com/zbest1000/manifold/blob/main/server/drivers/eip/NOTES.md)
-  lists 18 items, including the Large Forward Open parameters, Forward Close,
-  attribute 10 (External Access), BOOL-array handling (the one most likely to
-  be wrong), template sizes, Multiple Service Packet limits, behaviour after a
-  controller download, and route paths through a bridge. The Rockwell and ODVA
-  documents were not available when the driver was written.
+**Not yet verified.** [`server/drivers/eip/NOTES.md`](https://github.com/zbest1000/manifold/blob/main/server/drivers/eip/NOTES.md)
+lists 18 items, including the Large Forward Open parameters, Forward Close,
+attribute 10 (External Access), BOOL-array handling (the one most likely to
+be wrong), template sizes, Multiple Service Packet limits, behaviour after a
+controller download, and route paths through a bridge. None of them has been
+confirmed against the Rockwell or ODVA documents.
 
 ### BACnet/IP
 
-> **Experimental — not verified on real hardware.** Transport: UDP 47808. Browse: **Import from device** (object list, object names and units). Driver notes: [`server/drivers/bacnet/NOTES.md`](https://github.com/zbest1000/manifold/blob/main/server/drivers/bacnet/NOTES.md).
+> **Experimental: not verified on real hardware.** Transport: UDP 47808. Browse: **Import from device** (object list, object names and units). Driver notes: [`server/drivers/bacnet/NOTES.md`](https://github.com/zbest1000/manifold/blob/main/server/drivers/bacnet/NOTES.md).
 
 BACnet has no authentication: anything that can reach UDP port 47808 can
 command the device. Manifold sends only **Who-Is** (unicast, to this device;
@@ -469,14 +465,14 @@ would not fit is split, and a single value that never fits (a long array) is
 quarantined with the advice to read it by index. A device without
 ReadPropertyMultiple is read one property at a time.
 
-**Not yet verified.** **BACnet/IP**: [`server/drivers/bacnet/NOTES.md`](https://github.com/zbest1000/manifold/blob/main/server/drivers/bacnet/NOTES.md)
-  lists 10 items, among them which devices answer a unicast Who-Is by unicast,
-  the wildcard device read, RPM sizing on small-APDU devices, routing through a
-  real MS/TP router and devices that only reply to port 47808.
+**Not yet verified.** [`server/drivers/bacnet/NOTES.md`](https://github.com/zbest1000/manifold/blob/main/server/drivers/bacnet/NOTES.md)
+lists 10 items, among them which devices answer a unicast Who-Is by unicast,
+the wildcard device read, RPM sizing on small-APDU devices, routing through a
+real MS/TP router and devices that only reply to port 47808.
 
 ### SNMP
 
-> **Experimental — not verified on real hardware.** Transport: UDP 161. Browse: **Import from agent** (a bounded GetBulk walk of a subtree). Driver notes: [`server/drivers/snmp/NOTES.md`](https://github.com/zbest1000/manifold/blob/main/server/drivers/snmp/NOTES.md). Also checked against the RFC test vectors.
+> **Experimental: not verified on real hardware.** Transport: UDP 161. Browse: **Import from agent** (a bounded GetBulk walk of a subtree). Driver notes: [`server/drivers/snmp/NOTES.md`](https://github.com/zbest1000/manifold/blob/main/server/drivers/snmp/NOTES.md). Also checked against the RFC test vectors.
 
 On the device, enable the SNMP agent with a **read-only** community (v1/v2c)
 or a v3 user with a read-only view, and allow Manifold's address in the
@@ -547,15 +543,15 @@ boots/time) or a replaced agent (new engine ID) is re-synchronised without
 going offline. A wrong v1/v2c community gets **no answer at all** from a real
 agent, so the connection test lists what to check.
 
-**Not yet verified.** **SNMP**: [`server/drivers/snmp/NOTES.md`](https://github.com/zbest1000/manifold/blob/main/server/drivers/snmp/NOTES.md)
-  lists the agent deviations handled and what to check on net-snmp, a managed
-  switch and a UPS card: tooBig handling, v1 noSuchName, every v3 auth/priv
-  combination, engine reboot resync, counter rates against the device's own
-  counters, multi-homed agents.
+**Not yet verified.** [`server/drivers/snmp/NOTES.md`](https://github.com/zbest1000/manifold/blob/main/server/drivers/snmp/NOTES.md)
+lists the agent deviations handled and what to check on net-snmp, a managed
+switch and a UPS card: tooBig handling, v1 noSuchName, every v3 auth/priv
+combination, engine reboot resync, counter rates against the device's own
+counters, multi-homed agents.
 
 ### HTTP / JSON
 
-> **Experimental — not verified on real hardware.** Transport: TCP 80 / 443 (HTTP or HTTPS). Browse: **Import from device**. Driver notes: [`server/drivers/httpjson/NOTES.md`](https://github.com/zbest1000/manifold/blob/main/server/drivers/httpjson/NOTES.md).
+> **Experimental: not verified on real hardware.** Transport: TCP 80 / 443 (HTTP or HTTPS). Browse: **Import from device**. Driver notes: [`server/drivers/httpjson/NOTES.md`](https://github.com/zbest1000/manifold/blob/main/server/drivers/httpjson/NOTES.md).
 
 For devices with a local REST API: energy meters, smart plugs, gateways,
 sensors. Manifold sends **GET requests only, never a body**, and picks values
@@ -583,31 +579,31 @@ refused or reset, TLS fails, or three requests in a row time out.
 
 Authentication is none, basic, bearer token or one custom header. The secrets
 are stored with the device and never sent back to the browser (the API answers a
-stored secret as `null`; the form shows *stored, leave blank to keep*), as for
-every driver, redacted in exports and the audit
-log, and sent only to the device's own host. **TLS is verified.** For a device
-with a private CA paste the CA certificate; for a self-signed device pin its
-SHA-256 fingerprint; **Do not verify the TLS certificate** is an explicit opt-out
-that accepts any certificate. Redirects are followed only within the same host,
-port and scheme: a redirect to another host is refused. **Import from device**
-fetches a path and lists every value in it as a ready-made address with a
-sample. Details and limits: [`server/drivers/httpjson/NOTES.md`](https://github.com/zbest1000/manifold/blob/main/server/drivers/httpjson/NOTES.md).
+stored secret as `null`; the form shows *stored, leave blank to keep*). They are
+redacted in exports and the audit log, and sent only to the device's own host.
+**TLS is verified.** For a device with a private CA paste the CA certificate; for
+a self-signed device pin its SHA-256 fingerprint. **Do not verify the TLS
+certificate** is an explicit opt-out that accepts any certificate. Redirects are
+followed only within the same host, port and scheme: a redirect to another host
+is refused.
+
+**Import from device** fetches a path and lists every value in it as a
+ready-made address with a sample. Details and limits:
+[`server/drivers/httpjson/NOTES.md`](https://github.com/zbest1000/manifold/blob/main/server/drivers/httpjson/NOTES.md).
 
 > ⚠️ A device that changes state on a GET request would be affected by polling.
 > Check the device's documentation before adding a path.
 
-**Not yet verified.** **HTTP/JSON** and **MTConnect**: checked only against in-process simulators
-  (`server/test/support/httpJsonSimulator.js`, `mtconnectSimulator.js`) and
-  documents written from the public MTConnect schema and examples. Their
-  `NOTES.md` files list what to confirm on real devices and agents: keep-alive
-  and compression behaviour of small embedded servers, digest authentication
-  (not implemented), the status an agent uses for `OUT_OF_RANGE`, and very
-  large probe documents. Discovery does not scan for them: a URL is entered by
-  hand, and **Test connection** checks it.
+**Not yet verified.** Checked only against an in-process simulator
+(`server/test/support/httpJsonSimulator.js`). The driver's `NOTES.md` lists what to
+confirm on real devices, including the keep-alive and compression behaviour of
+small embedded servers. Digest authentication is not implemented. Discovery
+does not scan for HTTP/JSON devices or MTConnect agents: a URL is entered by
+hand, and **Test connection** checks it.
 
 ### MTConnect
 
-> **Experimental — not verified on real hardware.** Transport: TCP 5000 (HTTP). Browse: **Import from agent**. Driver notes: [`server/drivers/mtconnect/NOTES.md`](https://github.com/zbest1000/manifold/blob/main/server/drivers/mtconnect/NOTES.md).
+> **Experimental: not verified on real hardware.** Transport: TCP 5000 (HTTP). Browse: **Import from agent**. Driver notes: [`server/drivers/mtconnect/NOTES.md`](https://github.com/zbest1000/manifold/blob/main/server/drivers/mtconnect/NOTES.md).
 
 Reads an MTConnect agent (machine tools) over HTTP GET: `/probe` for the device
 model, `/current` for the first snapshot, then `/sample?from=<nextSequence>` on
@@ -626,11 +622,15 @@ components and data items from `/probe` and fills each tag's unit. Time series
 and data set items are not supported and read Bad. Details and limits:
 [`server/drivers/mtconnect/NOTES.md`](https://github.com/zbest1000/manifold/blob/main/server/drivers/mtconnect/NOTES.md).
 
-**Not yet verified.** See HTTP / JSON above: the same simulator-only testing applies, against `server/test/support/mtconnectSimulator.js` and documents written from the public MTConnect schema and examples (the status an agent uses for `OUT_OF_RANGE`, very large probe documents).
+**Not yet verified.** Checked only against an in-process simulator
+(`server/test/support/mtconnectSimulator.js`), whose documents were written from the
+public MTConnect schema and examples and were not captured from a real agent. The
+driver's `NOTES.md` lists what to confirm on a real agent, including the status it
+uses for `OUT_OF_RANGE` and very large probe documents.
 
 ### CoAP
 
-> **Experimental — not verified on real hardware.** Transport: UDP 5683; **CoAP over DTLS (`coaps://`, 5684) is not supported**. Browse: **Import from device** (`/.well-known/core`, and the values inside JSON, CBOR and SenML resources). Driver notes: [`server/drivers/coap/NOTES.md`](https://github.com/zbest1000/manifold/blob/main/server/drivers/coap/NOTES.md).
+> **Experimental: not verified on real hardware.** Transport: UDP 5683; **CoAP over DTLS (`coaps://`, 5684) is not supported**. Browse: **Import from device** (`/.well-known/core`, and the values inside JSON, CBOR and SenML resources). Driver notes: [`server/drivers/coap/NOTES.md`](https://github.com/zbest1000/manifold/blob/main/server/drivers/coap/NOTES.md).
 
 For constrained IoT devices and sensors that serve **plain CoAP** (RFC 7252) on UDP, default port 5683. Manifold sends
 only `GET` (plus one empty ping message when the device is added, and the acknowledgements CoAP itself needs); it never
@@ -680,10 +680,10 @@ The part after `#` never goes on the wire; it picks a value out of the response.
   device (loopback only with `MANIFOLD_ALLOW_LOOPBACK_DEVICES=1`, private ranges with `MANIFOLD_ALLOW_PRIVATE_TARGETS=1`).
   Only unicast is used: no multicast discovery.
 
-**Not yet verified.** **CoAP**: [`server/drivers/coap/NOTES.md`](https://github.com/zbest1000/manifold/blob/main/server/drivers/coap/NOTES.md)
-  lists what is handled and what is not. Tested only against the in-process simulator: retransmission timing on real
-  low-power links, devices that mishandle the Block2 option or Observe, the ping at connect, and SenML as real
-  gateways emit it are all unverified. DTLS is not implemented.
+**Not yet verified.** [`server/drivers/coap/NOTES.md`](https://github.com/zbest1000/manifold/blob/main/server/drivers/coap/NOTES.md)
+lists what is handled and what is not. The driver is tested only against the in-process simulator. Unverified:
+retransmission timing on real low-power links, devices that mishandle the Block2 option or Observe, the ping at
+connect, and SenML as real gateways emit it.
 
 ### Matter and Z-Wave
 
@@ -864,13 +864,7 @@ the local and the Docker demo.
 
 Open a device (the table and the drawer's **Overview** tab) and read three things.
 
-**State.** *Online*, *Connecting*, *Backoff: reason* (the connection failed or
-was lost; Manifold retries forever with a growing, jittered delay from 1 s up
-to 60 s, so a power-cycled PLC comes back without anyone touching Manifold),
-*Stopped* (the target was refused by the egress guard, with the reason), *Disabled* (the
-**Polling enabled** switch is off), or *Driver parked*. The table's State column and the
-Overview use exactly these words; *Starting* appears while a driver host is being launched.
-What each means:
+**State.** The table's State column and the Overview use the same words:
 
 | State | Meaning | What to do |
 |---|---|---|
@@ -878,8 +872,12 @@ What each means:
 | **Connecting** | First connection attempt in progress; the reason shows once it fails | wait a few seconds, then read **Last error** |
 | **Backoff: reason** | The connection failed or was lost; retrying with a growing delay | fix the cause named in the reason (host, port, firewall, PLC-side setting) |
 | **Stopped** | Not started, usually because the egress guard refused the target | read the reason; see [Troubleshooting](Troubleshooting#devices) |
-| **Disabled** | You switched polling off | switch it on |
+| **Disabled** | The **Polling enabled** switch is off | switch it on |
 | **Driver parked** | The protocol's host process crashed repeatedly and was parked | read the banner; it is retried when the device set is saved again |
+
+*Starting* appears while a driver host is being launched. In *Backoff*, Manifold retries forever
+with a growing, jittered delay from 1 s up to 60 s, so a power-cycled PLC comes back without
+anyone touching Manifold.
 
 A **Poll cycle** meter above 80 percent of the interval turns amber, and the group's status
 reads *Overrunning* or *Slowed to &lt;interval&gt;* (see below).
@@ -889,22 +887,27 @@ took against its interval. An **overrun** is a cycle that is still running
 when the next one is due: it is **skipped and counted, never queued**, so a
 slow device cannot build a backlog. If cycles keep overrunning (five in a
 row), Manifold **slows that group down** (doubling the effective interval, up
-to eight times) and says so; it speeds back up after 20 clean cycles. Either
+to eight times the configured one) and says so; it speeds back up after 20 clean cycles. Either
 fix the cause (fewer tags in that group, a bigger interval, larger Modbus
 blocks) or accept the longer interval.
 
 **Quarantine and unit-down.** If one request fails permanently, for example a
 Modbus block spanning a register the device does not have (exception 02), the
 runtime splits the request in half repeatedly to find the culprit. The tags
-that cannot be read are **quarantined**: published as Bad (reason
-`quarantined`), listed in the drawer **with the reason the device gave** (for
+that cannot be read are **quarantined**. They are published as Bad (reason
+`quarantined`) and retried once a minute, while the rest keep polling. The
+drawer lists them **with the reason the device gave** and since when, for
 example "PUT/GET not permitted, optimized block access enabled, or protection
 level too high" from an S7 CPU, or "illegal data address" from a Modbus
-device) and since when, and retried once a minute, while the rest keep polling.
+device.
+
 The device's **last error** reads `tag <key>: <reason>` and has a time
-(`lastErrorAt`); it is the most recent quarantined tag's reason, not a list. In
-the API these are `quarantineReasons` (per tag: `code`, `message`, `since`; the
-first 100) and `lastError` / `lastErrorAt` in `GET /api/devices`. For Modbus gateways, if a single unit ID answers with a
+(`lastErrorAt`). It is the most recent quarantined tag's reason; the full list is
+in the drawer. In the API these are `quarantineReasons` (per tag: `code`,
+`message`, `since`; the first 100) and `lastError` / `lastErrorAt` in
+`GET /api/devices`.
+
+For Modbus gateways, if a single unit ID answers with a
 gateway exception (0A or 0B, "target device failed to respond") three times,
 its breaker opens: its tags are Bad (reason `unit-down`) and it is probed only
 every 30 s, so one dead slave does not slow the healthy ones. A timeout is

@@ -77,7 +77,7 @@ hardware.
   hostname, checks it and passes the validated address in `device.pinned.addresses`; a hostname that
   reaches the driver unresolved is refused.
 - Unicast only: no multicast group is ever joined or addressed (no multicast discovery).
-- `coapUdp.js` is deliberately self-contained so other UDP drivers can adopt or replace it later.
+- `coapUdp.js` is self-contained: it does not use `../runtime/udpTransport.js`.
 - Discovery: an opt-in probe (`coapPorts` or `includeCoap`) sends ONE unicast `GET /.well-known/core`
   (one retransmission) per address and port. `includeDevices` does not turn it on. It is the CoAP entry
   of the shared UDP probe table (`UDP_PROBES` in `server/services/discovery.js`).

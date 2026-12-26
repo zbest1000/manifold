@@ -1,4 +1,4 @@
-# 🏷️ Tags and Sparkplug
+# Tags and Sparkplug
 
 > **Goal:** know what the Tags page can map, how Sparkplug B traffic is read in order, and how
 > Manifold publishes as a Sparkplug edge node or host. The mapping editor itself is described in
@@ -6,15 +6,15 @@
 
 ## The tag browser
 
-**Tags** unifies every source Manifold already speaks:
+**Tags** lists every source Manifold reads:
 
 | Source | What you browse |
 |---|---|
-| 🔧 Devices | the tags you defined on the [Devices page](Devices-and-Drivers) (every driver), grouped by poll group; device profiles as a whole |
-| 🖧 OPC UA | the address space of any connected server, loaded lazily |
-| ⚡ Sparkplug | the device registry (Group → Edge → Device → metrics) rebuilt from BIRTH certificates |
-| 📡 MQTT | the observed topic trie |
-| 💡 IoT devices | devices a bridge publishes over MQTT ([IoT devices over MQTT](IoT-Devices-over-MQTT)) |
+| Devices | the tags you defined on the [Devices page](Devices-and-Drivers) (every driver), grouped by poll group; device profiles as a whole |
+| OPC UA | the address space of any connected server, loaded lazily |
+| Sparkplug | the device registry (Group → Edge → Device → metrics) rebuilt from BIRTH certificates |
+| MQTT | the observed topic trie |
+| IoT devices | devices a bridge publishes over MQTT ([IoT devices over MQTT](IoT-Devices-over-MQTT)) |
 
 ![The Tags workspace on the Boiler house PLC: its five tags, all already mapped](images/tags-workspace.png)
 
@@ -43,27 +43,27 @@ flowchart LR
     RBE -->|yes| FMT{format}
     FMT -->|plain| P1[raw value to MQTT topic]
     FMT -->|envelope| P2["{v, t, q} with real quality"]
-    FMT -->|sparkplug| P3[DDATA on a proper<br/>Sparkplug B device]
+    FMT -->|sparkplug| P3[DDATA on a<br/>Sparkplug B device]
 ```
 
-- **Report by exception** — an absolute or **percent** deadband suppresses
+- **Report by exception.** An absolute or **percent** deadband suppresses
   numeric noise (percent is of the tag's range, or of the last published value
   when it has none); non-numeric values publish on change only. Change detection keys on
   **(value, quality)**, so Good to Bad with an unchanged value is still
   published (in the envelope format). An optional **heartbeat** republishes
   unchanged tags so "unchanged" can be told from "dead".
-- **Quality is honest** — OPC UA status codes map to Good 192 / Uncertain 64 /
+- **Quality travels with the value.** OPC UA status codes map to Good 192 / Uncertain 64 /
   Bad 0 and travel inside the envelope. When a source goes offline (a device
   loses its connection, an OPC UA session drops) every known tag of its
   mappings gets one Bad publish, and a retained `_status` document says why.
   Sparkplug targets get DDEATH instead.
-- **Types survive** — Sparkplug targets use the tag's real type (Int16, Float,
+- **Types survive.** Sparkplug targets use the tag's real type (Int16, Float,
   Boolean, ...) rather than sending everything as Double, and carry the unit,
   description and range as metric properties in the BIRTH.
-- **Metadata travels** — envelopes carry the unit (`u`), and a retained
+- **Metadata travels.** Envelopes carry the unit (`u`), and a retained
   `_meta` document lists each property's type, unit, description, range and
   source.
-- **Read-only by design** — mappings never write toward a device. There is no
+- **Read-only by design.** Mappings never write toward a device. There is no
   write path in the engine, and the device drivers' frame encoders refuse
   every write service (see [Devices and Drivers](Devices-and-Drivers#the-read-only-guarantee-and-its-limits)).
 
@@ -104,9 +104,9 @@ ns=2;s=Channel1.Device1.Pressure,Pressure
 ## The Sparkplug B publisher
 
 Mappings that target Sparkplug get a dedicated session per (broker, group,
-edge node) implementing the specification's full lifecycle — consumers with
+edge node) that implements the specification's full lifecycle, so consumers with
 Sparkplug state management (Ignition, HiveMQ extensions, Timebase collectors)
-see Manifold as a first-class edge node:
+see Manifold as an edge node:
 
 ```mermaid
 sequenceDiagram
@@ -128,8 +128,8 @@ A device whose source goes offline gets a **DDEATH** (sequence-numbered), and a
 **DBIRTH** with the last known values when it recovers, before any further
 DDATA.
 
-> ✅ This lifecycle is exercised frame-by-frame against a real broker in CI —
-> BIRTH ordering, sequence numbering, and death certificates included.
+> CI exercises this lifecycle frame by frame against a real broker, including
+> BIRTH ordering, sequence numbering and death certificates.
 
 ## Host application STATE
 
@@ -137,11 +137,11 @@ Sparkplug host applications announce themselves on retained
 `spBv1.0/STATE/{host_id}` topics. Manifold works with STATE in both
 directions:
 
-- **Tracking** — every STATE message folds into the registry: host
+- **Tracking.** Every STATE message folds into the registry: host
   online/offline status appears in the Tags page and in the UNS event feed
   (`host-online` / `host-offline`). Because STATE is retained, status is
   correct immediately after connecting.
-- **Publishing** — the collapsed **Sparkplug primary host** panel on the Tags page (a **Broker**, a **Host ID**, start and stop) starts a
+- **Publishing.** The collapsed **Sparkplug primary host** panel on the Tags page (a **Broker**, a **Host ID**, start and stop) starts a
   dedicated session that publishes retained `{ "online": true, ... }` for a
   host ID of your choice, with a matching last-will. Edge nodes configured to
   wait for a primary host (a common Ignition/edge gateway setting) then see
@@ -150,6 +150,5 @@ directions:
 > A running host session follows edits and removals of its broker profile on its own: it publishes a clean
 > offline STATE on the old connection and reconnects with the new settings.
 
-> 💡 Only run one primary host per host ID on a broker — that is the
-> specification's whole point. Manifold refuses nothing here; the convention
-> is yours to keep.
+> Run only one primary host per host ID on a broker, as the specification
+> requires. Manifold does not enforce this.

@@ -1,4 +1,4 @@
-# ✅ Verifying on real hardware
+# Verifying on real hardware
 
 > **Goal:** an ordered procedure for an engineer with a real PLC (or a real
 > Modbus device, or a real Timebase historian) to confirm or refute what the
@@ -8,18 +8,22 @@
 **State of play.** Nothing here has been verified on real hardware. Every
 driver (Modbus TCP, S7, EtherNet/IP, BACnet/IP, SNMP, HTTP/JSON, MTConnect, CoAP,
 Matter Server, Z-Wave JS Server) and every IoT-over-MQTT convention was checked
-only against in-process simulators written by the people who wrote the drivers, so the tests show driver and
-simulator agree, not that either matches real firmware. The Timebase REST
-reference could not be read when the historian writer was built. This page
-turns the checklists in
-[`server/drivers/s7/NOTES.md`](https://github.com/zbest1000/manifold/blob/main/server/drivers/s7/NOTES.md)
-(14 items) and
-[`server/drivers/eip/NOTES.md`](https://github.com/zbest1000/manifold/blob/main/server/drivers/eip/NOTES.md)
-(18 items) and the Modbus assumptions into one sequence. The Modbus items (M1 to
-M9) and the Timebase items (T1 to T6) are **derived from what the code and
-docs assume**; there is no separate NOTES file for them. The newer drivers' lists
-(B, N, H, MT, CO, MS, ZW and I items below) come from each driver's `NOTES.md`; where a
-NOTES file has no explicit checklist, the items are what it lists as unverified.
+only against in-process simulators, so the tests show that driver and simulator
+agree, not that either matches real firmware. The Timebase historian writer has
+not been checked against the Timebase REST API reference.
+
+Where the items come from:
+
+- **S7 and EtherNet/IP** follow the checklists in
+  [`server/drivers/s7/NOTES.md`](https://github.com/zbest1000/manifold/blob/main/server/drivers/s7/NOTES.md)
+  (14 items) and
+  [`server/drivers/eip/NOTES.md`](https://github.com/zbest1000/manifold/blob/main/server/drivers/eip/NOTES.md)
+  (18 items).
+- **Modbus (M1 to M9) and Timebase (T1 to T6)** are derived from what the code
+  and docs assume. There is no NOTES file for them.
+- **The other lists** (B, N, H, MT, CO, MS, ZW and I items) come from each
+  driver's `NOTES.md`. Where a NOTES file has no explicit checklist, the items
+  are what it lists as unverified.
 
 ## Before you start
 
@@ -58,7 +62,7 @@ Do these once per protocol, with a device that has a few tags polling. For the U
 |---|---|---|---|
 | C1 | **One connection.** With the device polling, look at the device's own connection diagnostics (or `netstat` on the PLC side, or the capture). Delete the device in Manifold and look again | Exactly one TCP connection (EtherNet/IP: one CIP connection) while polling; it disappears after delete (and a FIN or Forward Close is on the wire) | More than one, or a lingering one: report the count, and how long it took to release |
 | C2 | **Reconnect.** Power-cycle the PLC (or pull its cable for a minute, or for S7/Logix do a download and a mode change). Watch the device row (State column) and the retained `_status` of a mapping | State goes Backoff with a reason, then Online by itself, no restart of Manifold; tags are Bad with `q: 0` while down, Good after. Backoff grows 1 s to 60 s | Never recovers, recovers only after a restart, or tags stay Good while down: report the sequence and the capture |
-| C3 | **Timeout handling.** Black-hole the device (firewall drop) for one minute | Requests time out (default 2000 ms), the socket is destroyed and re-created, no value is ever matched to the wrong request | Wrong values after a timeout, or a hung state: report |
+| C3 | **Timeout handling.** Black-hole the device (firewall drop) for one minute | Requests time out (default 2000 ms unless the driver sets its own, see [Common to every driver](Devices-and-Drivers#common-to-every-driver)), the socket is destroyed and re-created, no value is ever matched to the wrong request | Wrong values after a timeout, or a hung state: report |
 | C4 | **Overrun.** Set a group interval of 100 ms with many tags on a slow device | Cycles are skipped and counted; after five in a row the interval doubles and the poll-cycle status says *Slowed to ...*; it recovers after 20 clean cycles | Queued requests, growing latency, or the PLC scan time visibly stretching: report PLC scan time before and during |
 | C5 | **Quarantine.** Add a tag that cannot be read (see M5, S3, E4) | Only that tag is Bad (`quarantined`) with the device's reason shown; the rest keep polling; the tag is retried about once a minute | The whole device goes bad, or the reason is missing: report |
 
@@ -354,7 +358,7 @@ drivers were run only against simulators of the two WebSocket APIs. Use a test i
 
 [`server/services/iot/NOTES.md`](https://github.com/zbest1000/manifold/blob/main/server/services/iot/NOTES.md) states the versions targeted (Zigbee2MQTT 1.3x and 2.x,
 Z-Wave JS UI 8.x to 10.x, Home Assistant discovery 2024.11+ and the older form, Tasmota 12.x to 14.x,
-Shelly Gen1 and Gen2+, ChirpStack v4, The Things Stack v3); none was re-checked against a running
+Shelly Gen1 and Gen2+, ChirpStack v4, The Things Stack v3); none has been checked against a running
 instance.
 
 | # | Check | Report |
@@ -372,7 +376,7 @@ protocols (and, each on its own, BACnet/IP, CoAP and SNMP) and scan a range with
 reported by the right protocol (Modbus: any register or exception reply; S7: a
 COTP CC or DR; EtherNet/IP: ListIdentity with vendor, product name and
 revision); closed ports and non-devices are not reported; nothing is written to
-any device (the capture shows only the three requests described on
+any device (the capture shows only the requests described on
 [Devices and Drivers](Devices-and-Drivers#finding-devices-on-the-network-discovery)).
 *Report:* any device that reacted badly (reset, fault, alarm) and its model.
 
@@ -387,7 +391,7 @@ Bearer <apiKey>` when a key is set, and reads back with `GET
 
 | # | Check | How | Confirms / refutes |
 |---|---|---|---|
-| T1 | **Ordering.** Write a sample at 12:00:10, then one at 12:00:05 for the same tag; query | Use the historian's **Test write** and a script with `curl` | Confirms or refutes that an older TVQ is ignored (a code comment says it is). If it is **not** ignored, the strict oldest-first outbox is merely cautious; if it is, the outbox ordering is essential |
+| T1 | **Ordering.** Write a sample at 12:00:10, then one at 12:00:05 for the same tag; query | Use the historian's **Test write** and a script with `curl` | Confirms or refutes that an older TVQ is ignored, which the writer assumes. If it is **not** ignored, the strict oldest-first outbox is merely cautious; if it is, the outbox ordering is essential |
 | T2 | **Bad sample without a value.** Disconnect a device that feeds a binding with a direct historian target and an `envelope` format | Look at the stored point | Manifold sends `v: null` with the quality; report whether Timebase accepted it, how it stores and returns it, and the HTTP status if refused |
 | T3 | **Resolution.** Write two samples 100 ms apart | Query both | Timebase advertises 500 ms storage resolution; report whether both are kept. Avoid poll groups under 500 ms with a Timebase target until known |
 | T4 | **Duplicates.** Write the same timestamp and value twice, then the same timestamp with a different value | Query | Confirms or refutes "first-in-wins" (the second identical pair is discarded). If confirmed, outbox retries after an ambiguous failure are safe |
