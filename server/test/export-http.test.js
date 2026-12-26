@@ -125,17 +125,25 @@ test('bad requests get a 400 with a clear message; unknown ids a 404', async () 
   assert.strictEqual((await call('POST', '/api/exports/bundle/import', {})).status, 400);
 });
 
-test('roles: a viewer can list, preview, download and inspect; only an admin can import; no token is 401', async () => {
+test('roles: every export route is admin only; a viewer gets 403 and no token 401', async () => {
   assert.strictEqual((await call('GET', '/api/exports', undefined, null)).status, 401);
   assert.strictEqual((await call('POST', '/api/exports/download', { selection: SELECTION }, null)).status, 401);
-  assert.strictEqual((await call('GET', '/api/exports', undefined, 'viewer-token')).status, 200);
-  assert.strictEqual((await call('POST', '/api/exports/preview', { selection: SELECTION, includeSamples: false }, 'viewer-token')).status, 200);
-  const dl = await call('POST', '/api/exports/download', { selection: SELECTION, artifacts: ['bundle'], includeSamples: false }, 'viewer-token');
+  const dl = await call('POST', '/api/exports/download', { selection: SELECTION, artifacts: ['bundle'], includeSamples: false });
   assert.strictEqual(dl.status, 200);
   const bundle = JSON.parse(readZip(dl.body).find((f) => f.path === 'bundle/manifold-bundle.json').data);
-  assert.strictEqual((await call('POST', '/api/exports/bundle/inspect', { bundle }, 'viewer-token')).status, 200);
-  const denied = await call('POST', '/api/exports/bundle/import', { bundle, mapping: { 'broker:b1': 'b2' } }, 'viewer-token');
-  assert.strictEqual(denied.status, 403);
+  const refused = [
+    ['GET', '/api/exports', undefined],
+    ['GET', '/api/exports/', undefined],
+    ['GET', '/api/exports?x=1', undefined],
+    ['POST', '/api/exports/preview', { selection: SELECTION, includeSamples: false }],
+    ['POST', '/api/exports/download', { selection: SELECTION, artifacts: ['bundle'], includeSamples: false }],
+    ['POST', '/api/exports/bundle/inspect', { bundle }],
+    ['POST', '/api/exports/bundle/import', { bundle, mapping: { 'broker:b1': 'b2' } }]
+  ];
+  for (const [method, path, body] of refused) {
+    const r = await call(method, path, body, 'viewer-token');
+    assert.strictEqual(r.status, 403, `${method} ${path}`);
+  }
   assert.strictEqual(services.profiles.listIn('pipelines').length, 2, 'the viewer imported nothing');
 });
 

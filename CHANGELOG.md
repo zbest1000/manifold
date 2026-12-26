@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Exporting is admin only.** Every `/api/exports` route, the list included, now answers `403` to a viewer
+  token, and the Export buttons are disabled in a viewer session. In 1.3.0 a viewer could list, preview and
+  download exports, including captured sample values.
+
 ## [1.3.0] - 2026-12-26
 
 Release notes: [docs/releases/v1.3.0.md](docs/releases/v1.3.0.md).

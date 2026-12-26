@@ -15,7 +15,8 @@ const { ExportError } = exportArtifacts;
  *   POST /api/exports/bundle/inspect   what a bundle holds and needs, against this instance
  *   POST /api/exports/bundle/import    import a bundle (the only route here that changes settings)
  *
- * preview, download and inspect only read, so the viewer role may call them (authConfig.js).
+ * Every route here is admin only (ADMIN_ONLY_PATHS in authConfig.js): an export gathers settings
+ * and captured plant values into one file.
  * Every POST is recorded by the audit log like any other non-GET request.
  */
 
