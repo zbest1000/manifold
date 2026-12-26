@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Removed unused code and two unused client packages (date-fns, framer-motion). A malformed Sparkplug payload no
   longer prints a stack trace to the log; the error is still recorded on the message.
+- Updated: mqtt 5.18, node-opcua 2.196, undici 8.14.1, express-rate-limit 8.7.6, Vite 8.4.4, three 0.188,
+  Playwright 1.66.1, mermaid 13 (website diagrams) and other minor and patch versions; two GitHub Actions.
 - Documentation: a copy pass over every page, with corrections where a page disagreed with the code.
 
 ## [1.2.0] - 2026-12-06

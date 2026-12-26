@@ -571,7 +571,13 @@ export async function build({ root = path.resolve(here, '..'), out = path.join(h
   if (mermaidBlocks.length) {
     fs.mkdirSync(path.join(assets, 'mermaid'), { recursive: true });
     fs.copyFileSync(path.join(mermaidSrc, 'mermaid.esm.min.mjs'), path.join(assets, 'mermaid', 'mermaid.esm.min.mjs'));
-    copyDir(path.join(mermaidSrc, 'chunks', 'mermaid.esm.min'), path.join(assets, 'mermaid', 'chunks', 'mermaid.esm.min'), (f) => f.endsWith('.mjs'));
+    // The minified ESM build loads its chunks from chunks/ beside it; chunks/esm/ belongs to the unminified build.
+    const chunkSrc = path.join(mermaidSrc, 'chunks');
+    const chunkDest = path.join(assets, 'mermaid', 'chunks');
+    fs.mkdirSync(chunkDest, { recursive: true });
+    for (const e of fs.readdirSync(chunkSrc, { withFileTypes: true })) {
+      if (e.isFile() && e.name.endsWith('.mjs')) fs.copyFileSync(path.join(chunkSrc, e.name), path.join(chunkDest, e.name));
+    }
   }
   for (const [sitePath, rel] of images) {
     const dest = path.join(out, sitePath);

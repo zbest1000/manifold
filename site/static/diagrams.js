@@ -28,7 +28,8 @@ function configure() {
   mermaid.initialize({
     startOnLoad: false,
     securityLevel: 'strict',
-    theme: dark ? 'dark' : 'default',
+    // The themes the site was designed around; Mermaid 13 gave 'default' and 'dark' a new look and smaller text.
+    theme: dark ? 'classic-dark' : 'classic',
     fontFamily: getComputedStyle(document.body).fontFamily,
     themeVariables: dark
       ? { background: css.getPropertyValue('--panel').trim(), lineColor: '#a3a3a9', textColor: '#ececee', edgeLabelBackground: '#2a2a2d' }
