@@ -152,7 +152,6 @@ server/   Express + Socket.IO backend; protocol managers and engines
 client/   React 19 + Vite + Tailwind; design system (src/components/ui), pages,
           canvas renderers (src/graph), Zustand store; e2e/ holds the Playwright suite
 mcp/      MCP server (stdio), forwards to the backend REST API
-native/   Rust/napi hot-path benchmark; not built or used by the product
 docker/   Demo stack: app, mosquitto, OPC PLC simulator, traffic generator,
           simulated Modbus / S7 / EtherNet/IP devices (docker-compose.yml)
 docs/     contributor notes (docs/design/), known issues, release steps and the
@@ -300,8 +299,8 @@ Key mechanics:
   counted). Slots are normally never freed; setting
   `MANIFOLD_TOPIC_IDLE_TTL_MS` turns on an incremental background sweep that
   frees topics idle for longer than the TTL. At 1M topics this measured 425 MB RSS versus
-  532 MB for a Map-of-objects; the Rust store measured 380 MB but lost on
-  FFI round-trip cost (see `native/README.md` for the full benchmark).
+  532 MB for a Map-of-objects; a Rust store measured 380 MB but lost on
+  FFI round-trip cost (see [Performance notes](#performance-notes)).
 - **Coalescing**: a topic published 10,000 times inside one 100 ms window
   produces one forwarded update. Per-flush forwarding is capped
   (`FORWARD_CAP`), with counts always exact server-side. This applies to every
@@ -1885,9 +1884,9 @@ repository and publishes it on every change to its inputs on `main` and after ea
 ## Performance notes
 
 The pure-JS hot path sustains ~4M messages/s ingest on commodity hardware. A
-Rust/napi implementation of the same store was benchmarked (`native/`):
+Rust/napi implementation of the same store was benchmarked:
 Rust wins when Rust owns the loop (12M/s) but loses through per-message or
 batched FFI (2.8M/s and 1.4M/s), because the napi boundary costs more than the
 work it saves. The struct-of-arrays JS store also recovered most of Rust's memory
-advantage (425 MB vs 380 MB at 1M topics). The addon is kept as a
-reproducible benchmark and is not a dependency.
+advantage (425 MB vs 380 MB at 1M topics). The benchmark crate is no longer in the
+repository; it is in the git history up to version 1.2.0.

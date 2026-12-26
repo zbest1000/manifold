@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-26
+
+Release notes: [docs/releases/v1.3.0.md](docs/releases/v1.3.0.md).
+
 ### Added
 
 - **Exports.** A mapping, pipeline route or model can be exported as a ZIP for building the same thing in another
@@ -25,13 +29,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Maintenance
 
-- Removed unused code and two unused client packages (date-fns, framer-motion). A malformed Sparkplug payload no
-  longer prints a stack trace to the log; the error is still recorded on the message.
-- Updated: mqtt 5.18, node-opcua 2.196, undici 8.14.1, express-rate-limit 8.7.6, Vite 8.4.4, three 0.188,
-  Playwright 1.66.1, mermaid 13 (website diagrams) and other minor and patch versions; two GitHub Actions.
-- Documentation: a copy pass over every page, with corrections where a page disagreed with the code.
+- Removed the `native/` benchmark crate, which nothing built or loaded; its results stay in ARCHITECTURE.md.
 
-## [1.2.0] - 2026-12-06
+## [1.2.0] - 2026-12-26
 
 ### Added
 
@@ -49,9 +49,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Maintenance
 
-- Updated: helmet 8, mqtt 5.17, node-opcua 2.189, socket.io 4.8.4, Vite 8.4, three 0.187, Playwright 1.65.2 and other
-  minor and patch versions; actions/setup-node 7.2. Held back: lucide-react (newer versions break the graph's icon
-  import), ESLint 10 in the client (its React plugin does not support it yet) and Express 5.
+- Updated: helmet 8, mqtt 5.18.1, node-opcua 2.198.1, undici 8.14.1, socket.io 4.8.4, Vite 8.4.4, three 0.188,
+  Playwright 1.66.1, mermaid 13 (website diagrams) and other minor and patch versions; three GitHub Actions. Held
+  back: lucide-react (newer versions break the graph's icon import), ESLint 10 in the client (its React plugin
+  does not support it yet) and Express 5.
+- Removed unused code and two unused client packages (date-fns, framer-motion). A malformed Sparkplug payload no
+  longer prints a stack trace to the log; the error is still recorded on the message.
+- Documentation: a copy pass over every page, with corrections where a page disagreed with the code.
 
 ## [1.1.0] - 2026-12-05
 
@@ -117,5 +121,7 @@ contains. The release notes are in
   value, quality codes).
 - The full list is in [Known issues](docs/KNOWN-ISSUES.md).
 
-[Unreleased]: https://github.com/zbest1000/manifold/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/zbest1000/manifold/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/zbest1000/manifold/releases/tag/v1.3.0
+[1.2.0]: https://github.com/zbest1000/manifold/releases/tag/v1.2.0
 [1.1.0]: https://github.com/zbest1000/manifold/releases/tag/v1.1.0

@@ -1,6 +1,6 @@
 {
   "name": "manifold-mcp",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "MCP server for Manifold: tools over its REST API for brokers, topics, the UNS, mappings, alerts and OPC UA",
   "type": "module",
   "main": "index.js",
