@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Exports.** A mapping, pipeline route or model can be exported as a ZIP for building the same thing in another
+  system: a spec pack (topic tree, tag list CSV, JSON Schemas, an AsyncAPI 3.0 document and a written specification),
+  a Manifold bundle that another Manifold imports, and rule configs for the EMQX rule engine and HiveMQ Data Hub.
+  Every export can include test vectors: sample inputs captured from the live topics and the exact outputs Manifold
+  produces for them, computed by the engines that run in Manifold. Samples hold real plant values and can be left
+  out. The archive holds no credentials. Open it from **Export** on the Pipelines and Tags pages, from
+  `/api/exports`, or preview it with the MCP tools `exports_list` and `export_preview`. See
+  [Exporting](docs/wiki/Exporting.md).
+- **Bundle import.** **Import bundle** maps every connection a bundle needs to a connection of this instance,
+  stores nothing unless the whole bundle is valid, and stores every imported item switched off.
+- Each broker rule config comes with a coverage report: per item and step, what was translated and what was not.
+  Models, mappings and routes into a historian get no broker rule. The EMQX rules are checked in CI against a real
+  EMQX 5.8; the HiveMQ output has not been run against a real broker and says so in the export.
+
 ### Maintenance
 
 - Removed unused code and two unused client packages (date-fns, framer-motion). A malformed Sparkplug payload no

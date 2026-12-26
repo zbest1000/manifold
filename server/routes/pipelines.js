@@ -97,3 +97,4 @@ router.post('/preview', (req, res) => {
 });
 
 module.exports = router;
+module.exports.validateRoute = validateRoute;

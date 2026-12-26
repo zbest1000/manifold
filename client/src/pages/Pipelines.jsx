@@ -2,6 +2,7 @@ import { useSearchParams } from 'react-router-dom';
 import { useStore } from '@/store/store';
 import PageHeader from '@/components/PageHeader';
 import ReadOnlyNote from '@/components/ReadOnlyNote';
+import { ExportActions } from '@/components/exports/ExportActions';
 import { Banner, HelpButton, PageBody, TabPanel, Tabs } from '@/components/ui';
 import PipelinesHelp from './pipelines/PipelinesHelp';
 import RoutesTab from './pipelines/RoutesTab';
@@ -46,9 +47,12 @@ export default function Pipelines() {
         title="Pipelines"
         subtitle="Route, reshape and record the live message stream"
         actions={
-          <HelpButton title="How Pipelines work">
-            <PipelinesHelp />
-          </HelpButton>
+          <>
+            <HelpButton title="How Pipelines work">
+              <PipelinesHelp />
+            </HelpButton>
+            <ExportActions kind={tab === 'models' ? 'model' : 'pipeline'} />
+          </>
         }
       />
       <div className="shrink-0 px-4 pt-2 sm:px-6">

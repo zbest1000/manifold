@@ -39,6 +39,17 @@ What is still open in Manifold 1.2.0. Fixed defects are in the
   not against Squid, Zscaler, another corporate proxy appliance or a real cloud broker. TimescaleDB
   through the proxy was checked against a stand-in that speaks only the PostgreSQL start-up
   exchange.
+- **Exported HiveMQ Data Hub configs have not been run against a real broker.** The policies and
+  scripts follow the HiveMQ policy cookbooks repository (commit f7d1becf, August 2024), not the
+  HiveMQ documentation. Only the logic of the scripts was run, in Node, against the test vectors.
+  Whether Data Hub accepts them, and which QoS and retain flag the new message gets, is unknown.
+  Every export says so ([Exporting](wiki/Exporting.md#hivemq-data-hub)).
+- **Exported EMQX rules were run only against EMQX 5.8.6, open source edition.** Other EMQX versions,
+  EMQX Enterprise and EMQX Cloud were not tried. The rules need the rule engine's `jq` function.
+- **The exported AsyncAPI document and JSON Schemas were validated once, by hand**, against the
+  AsyncAPI 3.0.0 schema and a JSON Schema 2020-12 validator. No test in the repository repeats that
+  validation; the tests check structure and that every `$ref` resolves.
+- **Reading a bundle out of an export ZIP in the browser** was run in headless Chromium only.
 - **Timebase details beyond writes and read-back are unconfirmed**: ordering of old samples, the
   shape of a Bad sample without a value, the 500 ms resolution, quality codes and batch limits
   (`server/services/historians.js`). Authentication is also unconfirmed: the CI container runs
@@ -73,6 +84,17 @@ What is still open in Manifold 1.2.0. Fixed defects are in the
   the points published, all of them points that had not reached the disk.
 - **Windows: stopping the scheduled task is a hard stop** (Windows has no SIGTERM), so the point above
   applies to every stop; NSSM or WinSW give a graceful stop ([Operations](wiki/Operations.md#windows)).
+
+- **An exported broker rule refuses inputs it cannot treat as Manifold does.** For binary payloads,
+  Sparkplug topics, `NaN` or `Infinity` in JSON, dates in text form inside an envelope and a few
+  more, the rule publishes nothing and the broker logs a rule failure, where Manifold would have
+  published. The list is in the README of each broker folder of an export. A rule also processes
+  every message, while Manifold reads only the newest when a topic receives several within 100 ms.
+- **Secret redaction in exports goes by field name.** A credential stored under an ordinary name,
+  or inside free text of a sample payload, is not recognised. Read the samples before sharing an
+  export, or export without samples.
+- **Test vectors do not cover timed behaviour**: a mapping's heartbeat, a model's interval mode and
+  stale quality after a timeout are described in the specification only.
 
 ## Open UI issues
 

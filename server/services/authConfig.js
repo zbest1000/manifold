@@ -73,7 +73,8 @@ const VIEWER_READ_ONLY_POSTS = [
   /^\/contracts\/infer$/, // schema inference from an observed payload
   /^\/codecs\/test$/, // payload codec test decode (nothing stored or counted)
   /^\/i3x\/(related|value|history)$/, // i3X reads
-  /^\/cesmii\/history$/ // SMIP time-series read (a GraphQL query; changes nothing)
+  /^\/cesmii\/history$/, // SMIP time-series read (a GraphQL query; changes nothing)
+  /^\/exports\/(preview|download|bundle\/inspect)$/ // export artifacts and bundle inspection (read only; bundle/import is not listed)
 ];
 
 function isViewerAllowedPost(method, apiPath) {

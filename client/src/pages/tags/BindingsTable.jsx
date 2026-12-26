@@ -10,6 +10,7 @@ import { layoutLabel, instanceCount, sourceLabel } from './bindingView';
 
 export { sourceLabel };
 import { HEALTH_LABEL, HEALTH_TONE, HEALTH_RANK, healthFallback } from './bindingHealthView';
+import { ExportItemButton } from '@/components/exports/ExportActions';
 
 const SOURCE_TYPE = { device: 'Device', 'device-profile': 'Profile', opcua: 'OPC UA', sparkplug: 'Sparkplug', mqtt: 'MQTT' };
 
@@ -145,6 +146,7 @@ export default function BindingsTable({ bindings, status, health = {}, sources, 
                           title={readOnly ? READ_ONLY_REASON : enabled ? 'Publishing is on' : 'Publishing is off'}
                           onChange={() => onToggleEnabled(b)}
                         />
+                        <ExportItemButton kind="mapping" id={b.id} what={`mapping ${label}`} />
                         <IconButton icon={readOnly ? Eye : Pencil} size={14} label={`${readOnly ? 'View' : 'Edit'} mapping ${label}`} onClick={() => onEdit(b)} />
                         <IconButton icon={Trash2} size={14} label={`Delete mapping ${label}`} className="hover:bg-bad/10 hover:text-bad" disabled={readOnly} onClick={() => remove(b)} />
                       </span>

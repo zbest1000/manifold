@@ -20,6 +20,19 @@ router.get('/', (req, res) => {
   });
 });
 
+/** Why a model definition cannot be saved, or null. Shared with the bundle import. */
+function validateModel({ target, attributes }) {
+  if (!target?.brokerId || !target?.topic) return 'target.brokerId and target.topic are required';
+  const tp = topicProblem(target.topic);
+  if (tp) return `target.topic "${target.topic}" ${tp}`;
+  if (!Array.isArray(attributes) || attributes.length === 0) return 'attributes[] is required';
+  for (const a of attributes) {
+    if (!a?.name || !a.source?.brokerId || !a.source?.topic) return 'each attribute needs a name and a source { brokerId, topic }';
+    if (a.source.brokerId === target.brokerId && a.source.topic === target.topic) return `attribute "${a.name}" sources the model's own output topic (loop)`;
+  }
+  return null;
+}
+
 // POST /api/models { id?, name, enabled, target, publishMode, intervalMs?, attributes, envelope?, staleMs? }
 // envelope: publish each attribute as a {v,t,q} value/time/quality envelope; staleMs: age after which
 // an attribute's quality drops to uncertain (64).
@@ -28,20 +41,8 @@ router.post('/', (req, res) => {
   const { id, name, enabled, target, publishMode, intervalMs, attributes, envelope, staleMs } = req.body || {};
   const expectRev = checkpoint(req, res, profiles, 'models', id, () => profiles.getIn('models', id));
   if (expectRev === false) return;
-  if (!target?.brokerId || !target?.topic) return res.status(400).json({ error: 'target.brokerId and target.topic are required' });
-  const tp = topicProblem(target.topic);
-  if (tp) return res.status(400).json({ error: `target.topic "${target.topic}" ${tp}` });
-  if (!Array.isArray(attributes) || attributes.length === 0) {
-    return res.status(400).json({ error: 'attributes[] is required' });
-  }
-  for (const a of attributes) {
-    if (!a.name || !a.source?.brokerId || !a.source?.topic) {
-      return res.status(400).json({ error: 'each attribute needs a name and a source { brokerId, topic }' });
-    }
-    if (a.source.brokerId === target.brokerId && a.source.topic === target.topic) {
-      return res.status(400).json({ error: `attribute "${a.name}" sources the model's own output topic (loop)` });
-    }
-  }
+  const problem = validateModel(req.body || {});
+  if (problem) return res.status(400).json({ error: problem });
   const next = {
     name: name || null,
     enabled: enabled !== false,
@@ -78,3 +79,4 @@ router.delete('/:id', (req, res) => {
 });
 
 module.exports = router;
+module.exports.validateModel = validateModel;

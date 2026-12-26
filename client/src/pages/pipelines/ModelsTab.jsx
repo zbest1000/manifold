@@ -8,6 +8,7 @@ import { READ_ONLY_REASON } from '@/store/selectors';
 import { BrokerSelect, Count, ListState, RowButtons, TabToolbar, useRo } from './shared';
 import { blankModel, brokenSummary, brokerName, cleanModel, cloneModel, modelSaveable } from './helpers';
 import { useConflict } from '@/components/ConflictDialog';
+import { ExportItemButton } from '@/components/exports/ExportActions';
 
 /** Models: several raw topics merged into one object published at a clean UNS path. */
 export default function ModelsTab({ brokers }) {
@@ -164,7 +165,9 @@ export default function ModelsTab({ brokers }) {
                     <Count value={s.errors} tone="bad" />
                   </Td>
                   <Td align="right" className="w-24">
-                    <RowButtons what={`model ${name}`} onEdit={() => open(cloneModel(m))} onDelete={() => remove(m)} />
+                    <RowButtons what={`model ${name}`} onEdit={() => open(cloneModel(m))} onDelete={() => remove(m)}>
+                      <ExportItemButton kind="model" id={m.id} what={`model ${name}`} />
+                    </RowButtons>
                   </Td>
                 </Tr>
               );

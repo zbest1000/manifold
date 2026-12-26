@@ -78,6 +78,7 @@ jobs:
         ports:
           - 1883:1883
           - 8083:8083 # MQTT over WebSocket (EMQX default listener, path /mqtt)
+          - 18083:18083 # REST API: the exported-rule test creates rules through it
         env:
           # Stock EMQX's default file ACL denies wildcard '#' subscriptions at
           # QoS 1+ from non-localhost — and with deny_action=ignore the SUBACK
@@ -139,6 +140,7 @@ jobs:
           curl -fsS http://127.0.0.1:8086/health || { echo "::error::influxdb never became healthy"; exit 1; }
           wait_port emqx 1883
           wait_port emqx-ws 8083
+          wait_port emqx-api 18083
           wait_port timescaledb 5432
           # Timebase readiness = its REST API answers, not just the socket.
           # 1.3.4 redirects HTTP→HTTPS onto a self-signed cert, so probe the

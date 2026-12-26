@@ -334,3 +334,5 @@ module.exports = router;
 module.exports.buildExport = buildExport;
 module.exports.validateImport = validateImport;
 module.exports.restoreSecrets = restoreSecrets;
+module.exports.endpointMoved = endpointMoved;
+module.exports.EXPORT_COLLECTIONS = EXPORT_COLLECTIONS;

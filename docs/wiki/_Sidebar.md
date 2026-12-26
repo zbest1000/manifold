@@ -13,6 +13,7 @@
 - [IoT devices over MQTT](IoT-Devices-over-MQTT)
 - [OPC UA](OPC-UA)
 - [Mapping to the UNS](Mapping-to-the-UNS)
+- [Exporting](Exporting)
 - [Verifying on real hardware](Verifying-on-Real-Hardware)
 - [Tags and Sparkplug](Tags-and-Sparkplug)
 - [Alerts](Alerts)
