@@ -1,31 +1,35 @@
-# 🛡️ Operations
+# Operations
 
-> **Goal:** run Manifold like the control plane it is — authenticated,
-> audited, monitored, and with its configuration in git.
+> **Goal:** run Manifold authenticated, audited and monitored, with its
+> configuration in git.
 
 ## At a glance
 
-The **Overview** page surfaces platform health live. Top to bottom: **Needs
-attention** (what is wrong, worst first, each row linking to where it is fixed; a
-single quiet line when nothing is: connections that are down, routes and historians
-with rejected points or a pending backlog that keeps growing, alert rules firing or
-breached, enabled mappings that are not publishing with the first reason, and stored
-objects with a broken reference, from `GET /api/system/broken-references`), **Sources** (MQTT brokers, Devices, OPC UA servers,
-Topics, Ingest), **Data flow** (pipeline routes and what they delivered, historian
-points and what is queued, tag values published and how many the deadband held back,
-alert events and rules configured), **Connections** (every broker, device and OPC UA
-connection with its state, problems first) and **Latest values**:
+The **Overview** page shows platform health live. From top to bottom:
+
+- **Needs attention**: what is wrong, worst first, each row linking to where it is fixed.
+  It lists connections that are down, routes and historians with rejected points or a
+  pending backlog that keeps growing, alert rules firing or breached, enabled mappings
+  that are not publishing (with the first reason), and stored objects with a broken
+  reference (from `GET /api/system/broken-references`). When nothing is wrong it is a
+  single line.
+- **Sources**: MQTT brokers, Devices, OPC UA servers, Topics, Ingest.
+- **Data flow**: pipeline routes and what they delivered, historian points and what is
+  queued, tag values published and how many the deadband held back, alert events and
+  rules configured.
+- **Connections**: every broker, device and OPC UA connection with its state, problems
+  first.
+- **Latest values**.
 
 ![Overview in the dark theme](images/overview.png)
 
 ![The Health page](images/health.png)
 
-For deeper self-observability, **Health** renders Manifold's own
-Prometheus `/metrics` in the browser: process uptime, memory, and event-loop
-delay; per-broker message rate and topic counts; and every engine counter
-(pipelines, outbox, contracts, alerts, bindings, recorder) — each with a rolling
-sparkline, and thresholds (event-loop delay, dropped/spilled points, errors)
-flagged amber.
+The **Health** page shows Manifold's own Prometheus `/metrics` in the
+browser: process uptime, memory and event-loop delay; per-broker message rate
+and topic counts; and every engine counter (pipelines, outbox, contracts,
+alerts, bindings, recorder). Each has a rolling sparkline, and a value past its
+threshold (event-loop delay, dropped or spilled points, errors) is marked amber.
 
 ## Authentication and roles
 
@@ -40,8 +44,8 @@ npm start
 
 | Role | Token | Can |
 |---|---|---|
-| 🔑 Admin | `MANIFOLD_AUTH_TOKEN` | everything — API, socket, mutations |
-| 👁️ Viewer | `MANIFOLD_VIEWER_TOKEN` | read everything; mutations refused with 403, **except** a short allowlist of read-only POSTs (below) |
+| Admin | `MANIFOLD_AUTH_TOKEN` | everything: API, socket, mutations |
+| Viewer | `MANIFOLD_VIEWER_TOKEN` | read everything; mutations refused with 403, **except** a short allowlist of read-only POSTs (below) |
 
 **Behaviour to be aware of:**
 
@@ -49,7 +53,7 @@ npm start
   token. If you set only `MANIFOLD_VIEWER_TOKEN` there is no admin: set
   `MANIFOLD_AUTH_TOKEN` (or an admin entry in `MANIFOLD_TOKENS`) too.
 - Roles fail closed. In `MANIFOLD_TOKENS` an **unknown role is rejected** with
-  a startup error (it used to be treated as admin) and that entry is ignored.
+  a startup error and that entry is ignored.
   If tokens are configured but every entry is rejected, auth **stays on** and
   everything answers 401, never an open server. A token that itself contains
   `:` needs an explicit role as the last segment (`bot:ab:cd:viewer`).
@@ -64,14 +68,13 @@ npm start
   sees only that one is set and the service it calls (its origin). Saving a rule without
   `webhookUrl` keeps the stored one; the editor offers **Replace** and **Remove**.
 
-Auth is enforced identically on the REST API **and** the Socket.IO handshake —
-the socket can publish and actuate, so it is gated the same way. See
+Auth is enforced identically on the REST API **and** the Socket.IO handshake,
+because the socket can publish and actuate. See
 [the viewer experience](#the-viewer-experience-and-switching-sessions) below. `/health` stays open for
 probes. `/metrics` requires a bearer token (any role) whenever a token is
 configured; set `MANIFOLD_METRICS_PUBLIC=1` to leave it open for an
 unauthenticated scraper. Failed logins, viewer 403s and throttled requests are
-audited (never with the token), and `audit.jsonl` rotates by size
-(`MANIFOLD_AUDIT_MAX_BYTES`, default 10 MiB; `MANIFOLD_AUDIT_KEEP`, default 5).
+audited, never with the token (see [Audit log](#audit-log)).
 
 ### The viewer experience and switching sessions
 
@@ -94,12 +97,13 @@ nothing to sign out of.
 
 ### Fail closed by default
 
-With **no token set**, the server binds `127.0.0.1` only and warns at startup —
-an accidentally-unauthenticated instance is reachable from its own host, never
-the network. Exposing an open instance off-host is a deliberate act:
+With **no token set**, the server binds `127.0.0.1` only and warns at startup.
+An instance left without a token by accident is therefore reachable from its
+own host and not from the network. Exposing an open instance to the network
+takes an explicit setting:
 
 ```bash
-MANIFOLD_HOST=0.0.0.0 npm start   # UNAUTHENTICATED and on the network — you were warned
+MANIFOLD_HOST=0.0.0.0 npm start   # UNAUTHENTICATED and on the network
 ```
 
 The Docker demo does this: it binds `0.0.0.0` inside the container but maps only
@@ -118,19 +122,19 @@ the token is the protection and any `Host` is accepted.
 ### Named tokens
 
 For teams, `MANIFOLD_TOKENS` issues **individually revocable** tokens with a
-name and a role — the name is what shows up in the audit trail:
+name and a role. The name is what appears in the audit trail:
 
 ```bash
 MANIFOLD_TOKENS="alice:$(openssl rand -hex 24):admin,dashboard:$(openssl rand -hex 24):viewer" npm start
 ```
 
-Format: `name:token:role,...` with role `admin` or `viewer`. Revoking one
-person's access means removing one entry — no shared-secret rotation.
+Format: `name:token:role,...` with role `admin` or `viewer`. To revoke one
+person's access, remove that entry; no shared secret has to be rotated.
 
 ### Brute-force protection and rate limiting
 
-Failed authentication is rate-limited per IP — on **both** the REST API and the
-socket handshake — after **20 failures in a minute**, further attempts get `429`
+Failed authentication is rate-limited per IP, on **both** the REST API and the
+socket handshake. After **20 failures in a minute**, further attempts get `429`
 until the window passes. Successful requests are unaffected. A separate general
 limiter caps overall `/api` traffic (default 600 requests/minute per IP;
 `MANIFOLD_RATE_MAX` / `MANIFOLD_RATE_WINDOW_MS`), and `helmet` sets standard
@@ -150,35 +154,57 @@ around the limits. Do not set it when Manifold is reached directly.
 Features that reach out to other machines pass their targets through one egress
 guard. Loopback, link-local (including the cloud-metadata address
 `169.254.169.254`), multicast, and reserved ranges are **always** blocked, so
-Manifold can't be turned into an SSRF pivot or an internal port scanner. IPv6
+Manifold cannot be used as an SSRF pivot or an internal port scanner. IPv6
 forms that embed an IPv4 address (mapped, NAT64, 6to4) are judged by the
-embedded address. RFC1918 / LAN targets — the normal case on a plant network,
-and what Discovery is *for* — are **fail-closed by default**; set
-`MANIFOLD_ALLOW_PRIVATE_TARGETS=1` on a trusted on-prem network to allow them
-(the server warns at startup when it's on). The Docker demo sets it, since it is
-a local-only demo.
+embedded address.
 
-What the guard covers, and how strongly:
+RFC1918 / LAN targets are **fail-closed by default**, although they are the
+normal case on a plant network and what Discovery exists to scan. Set
+`MANIFOLD_ALLOW_PRIVATE_TARGETS=1` on a trusted on-prem network to allow them
+(the server warns at startup when it is on). The Docker demo sets it, because
+it is reachable only from its own host.
+
+What the guard covers:
 
 | Path | Enforcement |
 |---|---|
 | Network scanner (Discovery) | each candidate address is checked |
-| i3X, CESMII, broker admin API, **alert webhooks** | full: checked before the request, the connect-time address is pinned (closes DNS rebinding), redirects are followed manually (at most 5) and every hop is re-checked, and credentials are dropped on a cross-origin redirect. A webhook to `localhost` or a private address is **refused** (private ones work with `MANIFOLD_ALLOW_PRIVATE_TARGETS=1`) |
-| **Device drivers** (every protocol, TCP, UDP, HTTP and WebSocket) | checked when a device is saved, tested or started. A hostname is resolved and validated in the server process; the validated address is passed to the driver host, which connects to **that address** (the hostname stays for display), so there is no re-resolution window. The name is re-resolved whenever a driver host restarts and every 30 s for running devices; if it now resolves to a blocked address the device goes offline with that reason instead of connecting. **Loopback is allowed only with `MANIFOLD_ALLOW_LOOPBACK_DEVICES=1`** (for simulators; the server warns at startup when set). Metadata ranges stay blocked either way. A refused device shows as Stopped with the reason |
+| i3X, CESMII, broker admin API, **alert webhooks** | checked before the request, at connect time and on every redirect |
+| **Device drivers** (every protocol, TCP, UDP, HTTP and WebSocket) | checked when a device is saved, tested or started, and again while it runs |
+
+**i3X, CESMII, broker admin API and alert webhooks.** The target is checked before
+the request, and the connect-time address is pinned, which closes DNS rebinding.
+Redirects are followed manually (at most 5), every hop is re-checked, and
+credentials are dropped on a cross-origin redirect. A webhook to `localhost` or a
+private address is **refused** (private ones work with
+`MANIFOLD_ALLOW_PRIVATE_TARGETS=1`).
+
+**Device drivers.** A hostname is resolved and validated in the server process.
+The validated address is passed to the driver host, which connects to **that
+address** (the hostname stays for display), so there is no re-resolution window.
+The name is re-resolved whenever a driver host restarts and every 30 s for running
+devices. If it now resolves to a blocked address, the device goes offline with
+that reason instead of connecting. **Loopback is allowed only with
+`MANIFOLD_ALLOW_LOOPBACK_DEVICES=1`** (for simulators; the server warns at startup
+when set). Metadata ranges stay blocked either way. A refused device shows as
+Stopped with the reason.
 
 **Not covered:** MQTT broker hosts, OPC UA endpoints, and historian / database
-URLs are **not** checked against private or loopback ranges: a broker or historian on
-`localhost` or the LAN is the normal setup. (The public test-broker presets in the connect form only fill the
-form: they are public host names, so they would pass the guard, and a preset added twice is refused by
-the usual duplicate-broker rule.) They **do** refuse **link-local and cloud-metadata**
-targets: 169.254.0.0/16 (including `169.254.169.254`), fe80::/10, the metadata helper
+URLs are **not** checked against private or loopback ranges, because a broker or
+historian on `localhost` or the LAN is the normal setup. An admin configures these
+connections by hand and can point them at any host the server can reach, with one
+exception: they **do** refuse **link-local and cloud-metadata** targets. These are
+169.254.0.0/16 (including `169.254.169.254`), fe80::/10, the metadata helper
 addresses of Azure, Alibaba, Oracle and AWS (IPv6), and metadata host names such as
-`metadata.google.internal`. A save is answered 403; a connection whose name later resolves
-to such an address fails to connect with *link-local or cloud-metadata address* as its
-last error (MQTT on every reconnect, OPC UA before every session, historians before every
-request). Otherwise they are connections an admin configures by hand, and
-an admin can point them anywhere else the server can reach. Treat admin tokens
-accordingly, and use network policy for these.
+`metadata.google.internal`. A save is answered 403. A connection whose name later
+resolves to such an address fails to connect with *link-local or cloud-metadata
+address* as its last error (MQTT on every reconnect, OPC UA before every session,
+historians before every request). Treat admin tokens accordingly, and use network
+policy for these three paths.
+
+The public test-broker presets in the connect form only fill the form. They are
+public host names, so they pass the guard, and a preset added twice is refused by
+the usual duplicate-broker rule.
 
 ### Behind a proxy
 
@@ -198,8 +224,8 @@ historian, not the proxy. Authentication is **Basic** (user name and password). 
 NTLM/Kerberos (Negotiate) authentication and proxy auto-configuration (PAC) files are not supported.
 
 `HTTPS_PROXY`, `HTTP_PROXY` and `NO_PROXY` are **not read**. They are often set machine-wide for
-other programs, and honouring them would silently change where an existing installation's
-connections go. When one of them is set and `MANIFOLD_PROXY` is not, the log says so at start.
+other programs, and reading them would change where an existing installation's connections go
+without anyone asking for it. When one of them is set and `MANIFOLD_PROXY` is not, the log says so at start.
 
 **What goes where.** A proxy changes the route of connections to *public* addresses only:
 
@@ -292,16 +318,15 @@ the stored secret. Renaming, or changing only a path, keeps the secret.
 ### CORS
 
 The API only accepts browser requests from `CLIENT_URL` (default
-`http://localhost:3000`). Set it to the origin your users actually load the
+`http://localhost:3000`). Set it to the origin your users load the
 UI from when the client is served separately.
 
 ## Audit log
 
-Every mutating API call and socket command is recorded — role, IP, route,
-outcome — with secrets redacted. **Rejected requests are recorded too**: failed
+Every mutating API call and socket command is recorded (role, IP, route,
+outcome) with secrets redacted. **Rejected requests are recorded too**: failed
 authentication (401), viewer-forbidden (403) and throttled (429) requests are
-audited even when they are GETs, because they are what an investigator looks
-for. Bearer tokens are never written (only the matched token's *name*), and
+audited even when they are GETs, because an investigation needs them. Bearer tokens are never written (only the matched token's *name*), and
 query strings are dropped from the logged path. View under **Settings → Audit trail**
 (admin only), or read the append-only JSONL in `MANIFOLD_DATA_DIR`.
 
@@ -332,6 +357,7 @@ With auth enabled `/metrics` returns 401 without a token; set
 | Metric | Meaning |
 |---|---|
 | `manifold_process_uptime_seconds`, `manifold_process_memory_bytes`, `manifold_event_loop_delay_ms` | process health (event-loop delay as percentiles) |
+| `manifold_event_loop_lag_seconds` (`stat` max/mean), `manifold_event_loop_slow_windows_total` | event-loop lag over the last 5 s and the count of windows past the warning threshold (see [Event-loop lag](#event-loop-lag)) |
 | `manifold_process_cpu_seconds_total` (`mode` user/system) | process CPU time; `rate()` gives utilisation, 1.0 = one core |
 | `manifold_host_load_average` (`period` 1m/5m/15m), `manifold_host_cpus`, `manifold_host_memory_bytes` (`kind` total/free) | the host or container the server runs on |
 | `manifold_broker_messages_received_total`, `manifold_broker_topics` | per-broker ingest |
@@ -354,15 +380,15 @@ With auth enabled `/metrics` returns 401 without a token; set
 
 Device labels: `device` is the device name, `device_id` its first 8 characters, `protocol`.
 Series are capped (500 devices, 500 mappings, 500 hosts, 16 poll groups and 16 exception codes
-per device) so a misbehaving device cannot explode cardinality. A parked driver shows as
+per device) so a misbehaving device cannot create an unbounded number of series. A parked driver shows as
 `manifold_driver_host_up 0` with a climbing restart counter; a stalled device as
 `manifold_device_up 0` or a growing `manifold_device_overruns_total`. The historian's
 dead-letter count is **not** a Prometheus series (it is on the Historians tab).
 
-> 💡 The Overview figures never poll — engine numbers are pushed over the existing
+> The Overview figures are not polled: engine numbers are pushed over the existing
 > socket every 2 s, only while a client is connected. The **Health**
-> page reads the same `/metrics` endpoint directly for the full set (process and
-> per-broker readings the socket stream doesn't carry).
+> page reads the `/metrics` endpoint directly for the full set (process and
+> per-broker readings the socket stream does not carry).
 
 ## Configuration as code
 
@@ -373,9 +399,9 @@ flowchart LR
     PR -->|import| PROD[prod instance<br/>stored secrets preserved]
 ```
 
-**Settings → Configuration** (**Export config**; and **Import config** under *Danger zone*) exports the entire DataOps setup — pipelines, models,
+**Settings → Configuration** (**Export config**; and **Import config** under *Danger zone*) exports the whole configuration (pipelines, models,
 historians, recordings, contracts, bindings, **devices and device profiles**,
-mounts, alert rules — as one JSON document with secrets stripped. Import merges
+mounts, alert rules) as one JSON document with secrets stripped. Import merges
 by id and keeps stored secrets when the incoming document carries a null.
 
 Secrets are stripped by field **name**, one shared rule for export and audit
@@ -405,7 +431,7 @@ Two optional read-outs per MQTT broker, both described in [Broker setup](Broker-
   `not-permitted` means an ACL refusal, not an outage. The canary **publishes** to the broker, so it is
   off until someone turns it on per broker. Its traffic is kept out of the topic tree, the UNS,
   recordings, pipelines, mappings and the broker message counters.
-- **Security posture.** `manifold_broker_posture_findings{severity="high"} > 0` is worth a ticket. The
+- **Security posture.** Alert on `manifold_broker_posture_findings{severity="high"} > 0`. The
   assessment reads settings and the live session only; it adds no traffic.
 
 ## Concurrent edits, duplicates and references
@@ -439,8 +465,8 @@ Two optional read-outs per MQTT broker, both described in [Broker setup](Broker-
 - **Device secrets** (HTTP passwords and tokens, SNMP communities and v3 passwords, the
   bridge servers' bearer token) are stored in `profiles.json` and answered as `null` by
   every API call; leave the field blank on edit to keep the stored value.
-- **Experimental drivers.** Every driver except Modbus TCP is experimental — not verified on
-  real hardware; run it against a real device with the checklist in
+- **Experimental drivers.** Every driver except Modbus TCP is experimental: it has not been
+  verified on real hardware. Run it against a real device with the checklist in
   [Verifying on real hardware](Verifying-on-Real-Hardware) before relying on it.
 - Device setup is admin-only and audited like any other change. A viewer can
   read devices and live values; `POST /api/devices/validate-tags` is the only
@@ -504,7 +530,7 @@ service), `/usr/local/var/manifold` (macOS service), `C:\ProgramData\Manifold\da
 | `pki/` | OPC UA application certificate, private key and trust lists | written by the OPC UA library |
 | `manifold.lock` | which process uses the directory (see [One Manifold per data directory](#one-manifold-per-data-directory)) | created at start, removed at exit |
 
-> ⚠️ The profiles file contains connection credentials, and `pki/own/private`
+> The profiles file contains connection credentials, and `pki/own/private`
 > holds the OPC UA private key. Protect the host, and back the directory up.
 
 **When the data directory cannot be written** (disk full, permissions, a read-only mount): a
@@ -520,8 +546,8 @@ message naming the directory and the user.
 
 ## Running as a service
 
-> **Installing for the first time?** The [Install guide](Install-Guide) is the step-by-step walk-through with
-> pictures (download, unpack, token, install, browser, reboot test). This section is the reference behind it.
+> **Installing for the first time?** Follow the [Install guide](Install-Guide), which goes through it step by
+> step. This section is the reference for it.
 
 Manifold is one Node.js process (plus one child process per device-driver protocol, which it starts
 and stops itself). Run it under a service manager so it starts at boot and is restarted when it
@@ -531,19 +557,22 @@ Node.js 20.19 or newer; each contains `INSTALL.txt` with the shortest instructio
 
 | Platform | Files | Install | Verified |
 |---|---|---|---|
-| Linux (systemd) | `service/linux/manifold.service`, `install.sh` | `sudo ./service/linux/install.sh` | unit checked with `systemd-analyze verify` and `systemd-analyze security` (exposure 4.8, "OK"); script checked with shellcheck and `--dry-run`. Not run under a real systemd yet |
-| Docker | `service/docker/compose.yml`, `.env.example` | `docker compose up -d` | compose file checked with `docker compose config`; the server checked as a non-root user with a read-only app folder and no writable temp folder. The image was not built or run here |
-| Windows | `service/windows/install.ps1`, `uninstall.ps1`, `run-manifold.ps1` | `.\service\windows\install.ps1` (as administrator) | **not tested on Windows**; reviewed line by line |
-| macOS (launchd) | `service/macos/com.manifold.server.plist`, `install.sh` | `sudo ./service/macos/install.sh` | **not tested on macOS**; plist parsed as a property list, script checked with shellcheck and `--dry-run` |
-| Any, by hand | `bin/manifold`, `bin/manifold.cmd` | `./bin/manifold` | tested (`server/test/launcher.test.js`, release bundle check) |
+| Linux (systemd) | `service/linux/manifold.service`, `install.sh` | `sudo ./service/linux/install.sh` | **not run under a real systemd yet**. The unit passes `systemd-analyze verify` and `systemd-analyze security` (exposure 4.8, "OK"); the script passes shellcheck and `--dry-run` |
+| Docker | `service/docker/compose.yml`, `.env.example` | `docker compose up -d` | the image is published with each release, but **the image and `compose.yml` have not been run on a real machine yet**. The compose file passes `docker compose config` |
+| Windows | `service/windows/install.ps1`, `uninstall.ps1`, `run-manifold.ps1` | `.\service\windows\install.ps1` (as administrator) | **not tested on Windows** |
+| macOS (launchd) | `service/macos/com.manifold.server.plist`, `install.sh` | `sudo ./service/macos/install.sh` | **not tested on macOS**. The script passes shellcheck and `--dry-run` |
+| Any, by hand | `bin/manifold`, `bin/manifold.cmd` | `./bin/manifold` | tested (`server/test/launcher.test.js`) |
+
+The full list of what is unverified is in
+[Known issues](https://github.com/zbest1000/manifold/blob/main/docs/KNOWN-ISSUES.md).
 
 ### The launcher: `bin/manifold`
 
 `bin/manifold` (Linux, macOS) and `bin\manifold.cmd` (Windows) check the Node.js version (exit 8 with
 a message when it is missing or older than 20.19), load a settings file and start the server in the
-foreground. The settings file is `MANIFOLD_ENV_FILE` if set, otherwise `manifold.env` next to `bin/`;
-lines are `KEY=VALUE`, `#` starts a comment, nothing in it is executed, and a variable already set
-in the environment wins. `manifold.env.example` lists every common setting. Without
+foreground. The settings file is `MANIFOLD_ENV_FILE` if set, otherwise `manifold.env` next to `bin/`.
+Its lines are `KEY=VALUE` and `#` starts a comment. Nothing in it is executed, and a variable already
+set in the environment wins. `manifold.env.example` lists every common setting. Without
 `MANIFOLD_DATA_DIR` the launcher uses `<release folder>/data`. `MANIFOLD_NODE` names the Node.js
 program when `node` on the PATH is not the right one (the service installers set it).
 
@@ -564,14 +593,21 @@ cd manifold-1.2.0
 sudo ./service/linux/install.sh
 ```
 
-`install.sh` checks it runs as root, that systemd is running and that Node.js 20.19+ is installed
-system-wide (not under `/root` or `/home`, which the service account cannot use, for example a
-`nvm` install); creates the system user `manifold`; copies the app to `/opt/manifold` (owned by root,
-read-only for the service); creates `/var/lib/manifold` (0700, owned by `manifold`); writes
-`/etc/manifold/manifold.env` (0600, root) with a freshly generated 64-character token **only if that
-file does not exist**, and prints the token once; installs `/etc/systemd/system/manifold.service`
-plus a drop-in `manifold.service.d/10-node.conf` that pins the Node.js program it checked; enables
-and starts the service; waits up to 60 s for `/ready`; prints the address. Running it again is safe.
+`install.sh` does this, in order:
+
+1. Checks that it runs as root, that systemd is running and that Node.js 20.19+ is installed
+   system-wide. A Node.js under `/root` or `/home` (an `nvm` install, for example) is refused,
+   because the service account cannot use it.
+2. Creates the system user `manifold`.
+3. Copies the app to `/opt/manifold` (owned by root, read-only for the service).
+4. Creates `/var/lib/manifold` (0700, owned by `manifold`).
+5. Writes `/etc/manifold/manifold.env` (0600, root) with a freshly generated 64-character token
+   **only if that file does not exist**, and prints the token once.
+6. Installs `/etc/systemd/system/manifold.service` plus a drop-in
+   `manifold.service.d/10-node.conf` that pins the Node.js program it checked.
+7. Enables and starts the service, waits up to 60 s for `/ready`, and prints the address.
+
+Running it again is safe.
 
 | Command | What it does |
 |---|---|
@@ -582,11 +618,14 @@ and starts the service; waits up to 60 s for `/ready`; prints the address. Runni
 | `systemctl status manifold`, `journalctl -u manifold -f` | state and log (the log goes to the journal) |
 | `sudo systemctl restart manifold` | after editing `/etc/manifold/manifold.env` |
 
-The unit: `Restart=always` with `RestartSec=2` growing to 60 s while it keeps failing
-(`RestartSteps`, `RestartMaxDelaySec`; systemd 254 or newer, older versions warn about the two keys
-and use a fixed 2 s) and `StartLimitIntervalSec=0`, so it never gives up for good. `KillMode=mixed`:
-SIGTERM goes to Manifold only, which stops its driver processes and flushes its files; whatever is
-left after `TimeoutStopSec=20` gets SIGKILL. Hardening: `NoNewPrivileges`, an empty
+**Restart.** The unit has `Restart=always` with `RestartSec=2` growing to 60 s while it keeps failing
+(`RestartSteps`, `RestartMaxDelaySec`; these need systemd 254 or newer, and older versions warn about
+the two keys and use a fixed 2 s). `StartLimitIntervalSec=0` means it never stops retrying.
+
+**Stop.** `KillMode=mixed`: SIGTERM goes to Manifold only, which stops its driver processes and
+flushes its files. Whatever is left after `TimeoutStopSec=20` gets SIGKILL.
+
+**Hardening.** `NoNewPrivileges`, an empty
 `CapabilityBoundingSet` (Modbus 502 and S7 102 are outbound connections, BACnet/SNMP/CoAP use
 ephemeral UDP ports: no capability is needed), `ProtectSystem=strict` with
 `ReadWritePaths=/var/lib/manifold`, `ProtectHome`, `PrivateTmp`, `PrivateDevices`, kernel and
@@ -605,13 +644,20 @@ docker compose up -d
 docker compose ps                     # "healthy" once /ready answers
 ```
 
-`compose.yml` pins the image to the release (`ghcr.io/zbest1000/manifold:1.2.0`; to upgrade, change
-the tag and run `docker compose up -d`), restarts with `unless-stopped`, runs with `init: true`,
-reads the token from `.env` and **refuses to start without one**, publishes the port on
-`127.0.0.1` only (change `"127.0.0.1:5000:5000"` to `"5000:5000"` to reach it from the network),
-keeps the data in the named volume `manifold-data`, runs with a read-only root file system and a
-tmpfs `/tmp`, drops every capability, sets `no-new-privileges`, gives the shutdown 20 s
-(`stop_grace_period`) and checks health with `/ready`. The image runs as the `node` user with the
+`compose.yml`:
+
+- pins the image to the release (`ghcr.io/zbest1000/manifold:1.2.0`). To upgrade, change the tag and
+  run `docker compose up -d`;
+- restarts with `unless-stopped` and runs with `init: true`;
+- reads the token from `.env` and **refuses to start without one**;
+- publishes the port on `127.0.0.1` only. Change `"127.0.0.1:5000:5000"` to `"5000:5000"` to reach
+  it from the network;
+- keeps the data in the named volume `manifold-data`;
+- runs with a read-only root file system and a tmpfs `/tmp`, drops every capability and sets
+  `no-new-privileges`;
+- gives the shutdown 20 s (`stop_grace_period`) and checks health with `/ready`.
+
+The image runs as the `node` user with the
 app files owned by root (so the app folder is read-only to the server) and has `tini -s` as PID 1,
 which forwards signals and reaps orphans whether or not Docker adds its own init. The image's
 `HEALTHCHECK` uses `/ready` too.
@@ -627,9 +673,10 @@ ways remain:
    `service\windows\run-manifold.ps1`, which loads `C:\ProgramData\Manifold\manifold.env`, starts
    Node.js, and starts it again 2 s after it exits, backing off to 60 s while it keeps failing (a
    run of more than 5 minutes resets the pause). Task Scheduler restarts the supervisor itself every
-   minute should it stop. Drawbacks: it does not appear in `services.msc`; stopping the task is a
-   hard stop, because Windows has no SIGTERM (Manifold's files are written to survive that, see
-   below; historian points still in memory can be lost).
+   minute should it stop. Drawbacks: it does not appear in `services.msc`, and stopping the task is
+   a hard stop, because Windows has no SIGTERM. Manifold's files are written to survive that (see
+   [below](#what-happens-when-it-crashes-or-the-power-fails)), but historian points still in memory
+   can be lost.
 2. **NSSM or WinSW**, which you download yourself: a real Windows service that runs `node.exe
    server\index.js` and, on stop, sends Ctrl+C, which Manifold handles as a graceful shutdown. Point
    it at `C:\Program Files\Manifold\server\index.js`, set the working folder to `...\server`, set
@@ -647,10 +694,12 @@ Set-ExecutionPolicy -Scope Process Bypass
 does not exist (readable by Administrators, SYSTEM and LOCAL SERVICE only), gives LOCAL SERVICE
 write access to `C:\ProgramData\Manifold\data` and `...\logs`, registers and starts the task, waits
 for `/ready`, and prints the address, the token and the firewall command to allow the port. Running
-it again from a newer folder upgrades. Log: `C:\ProgramData\Manifold\logs\manifold.log` (rotated at
-10 MB, three old files). Restart after changing the settings: `Stop-ScheduledTask Manifold;
-Start-ScheduledTask Manifold`. Remove: `& 'C:\Program Files\Manifold\service\windows\uninstall.ps1'`
-(add `-Purge` to delete settings and data). **Not tested on Windows.**
+it again from a newer folder upgrades. **Not tested on Windows.**
+
+- Log: `C:\ProgramData\Manifold\logs\manifold.log` (rotated at 10 MB, three old files).
+- Restart after changing the settings: `Stop-ScheduledTask Manifold; Start-ScheduledTask Manifold`.
+- Remove: `& 'C:\Program Files\Manifold\service\windows\uninstall.ps1'` (add `-Purge` to delete
+  settings and data).
 
 ### macOS (launchd)
 
@@ -660,19 +709,22 @@ cd manifold-1.2.0
 sudo ./service/macos/install.sh
 ```
 
-Creates the hidden user `_manifold`, copies the app to `/usr/local/manifold`, writes
+`install.sh` creates the hidden user `_manifold`, copies the app to `/usr/local/manifold`, writes
 `/usr/local/etc/manifold/manifold.env` (0600) with a fresh token if it does not exist, installs
 `/Library/LaunchDaemons/com.manifold.server.plist` (`KeepAlive`, `ThrottleInterval` 10 s,
-`ExitTimeOut` 20 s, log `/usr/local/var/log/manifold/manifold.log`) and starts it. Data:
-`/usr/local/var/manifold`. Restart: `sudo launchctl kickstart -k system/com.manifold.server`.
-Remove: `sudo ./service/macos/install.sh --uninstall [--purge]`. **Not tested on macOS.**
+`ExitTimeOut` 20 s, log `/usr/local/var/log/manifold/manifold.log`) and starts it.
+**Not tested on macOS.**
+
+- Data: `/usr/local/var/manifold`.
+- Restart: `sudo launchctl kickstart -k system/com.manifold.server`.
+- Remove: `sudo ./service/macos/install.sh --uninstall [--purge]`.
 
 ### Health endpoints
 
 | Endpoint | Meaning | Token |
 |---|---|---|
 | `GET /health` | liveness: the process answers | never needed |
-| `GET /ready` | readiness: 200 `{"status":"ready"}` once every store is loaded and the HTTP listener is up; 503 `{"status":"stopping"}` once a shutdown has begun | never needed |
+| `GET /ready` | readiness: 200 `{"status":"ready","version":"..."}` once every store is loaded and the HTTP listener is up; 503 `{"status":"starting"}` before that, and 503 `{"status":"stopping"}` once a shutdown has begun | never needed |
 
 Service managers, load balancers and container orchestrators should use `/ready` (the Docker
 `HEALTHCHECK`, `compose.yml` and the install scripts do). `GET /api/system/status` (token needed)
@@ -703,25 +755,33 @@ The [Install guide](Install-Guide#11-if-something-goes-wrong) lists each message
 ### Shutdown and crash policy
 
 **SIGTERM or SIGINT** (`systemctl stop`, `docker stop`, Ctrl+C): readiness turns 503, the listener
-stops accepting connections and idle keep-alive connections and sockets are closed; then, in order,
-the history snapshot, the alert journal, pipelines and recordings (files closed), the historian
-outbox (a short last delivery attempt, at most 3 s, then every point still in memory is written to
-the spill files), the engines, the driver processes (asked to stop, SIGKILL after 3 s), Sparkplug
-death certificates, historian pools, the audit log, MQTT, OPC UA, a final configuration write; exit
-0. All of it within `MANIFOLD_SHUTDOWN_TIMEOUT_MS` (default 10 000 ms) or the process writes the
-configuration and exits 2, naming the step that hung. A second signal exits 2 at once (after writing
-the configuration).
+stops accepting connections, and idle keep-alive connections and sockets are closed. Then these are
+stopped or written, in order:
+
+1. the history snapshot;
+2. the alert journal;
+3. pipelines and recordings (files closed);
+4. the historian outbox (a short last delivery attempt, at most 3 s, then every point still in
+   memory is written to the spill files);
+5. the engines;
+6. the driver processes (asked to stop, SIGKILL after 3 s);
+7. Sparkplug death certificates, historian pools, the audit log, MQTT and OPC UA;
+8. a final configuration write.
+
+The process then exits 0. All of it must finish within `MANIFOLD_SHUTDOWN_TIMEOUT_MS` (default
+10 000 ms); otherwise the process writes the configuration and exits 2, naming the step that hung.
+A second signal exits 2 at once (after writing the configuration).
 
 **A fatal error** (an exception or a rejected promise nothing handled): the process is in an unknown
-state and does not limp on. It logs the error with its stack, stops accepting connections, writes
+state and does not continue. It logs the error with its stack, stops accepting connections, writes
 the configuration, spills queued historian points, flushes the alert journal and the recordings
-(at most `MANIFOLD_CRASH_FLUSH_MS`, default 3000 ms) and exits 1; the service manager starts a fresh
-process. **Errors a client can trigger are contained where they happen** and never reach that
-point: a rejected promise or a throw in any HTTP route answers that request with 500 (Express 4 used
-to drop such rejections, so one `POST /api/historians` with the id `__proto__` ended the process),
-and a malformed Socket.IO packet (for example `null` where an object is expected, which used to end
-the process) is answered with an `error-message` event on that socket and counted
-(`process.socketErrors` in `/api/system/status`).
+(at most `MANIFOLD_CRASH_FLUSH_MS`, default 3000 ms) and exits 1. The service manager starts a fresh
+process.
+
+**Errors a client can trigger are contained where they happen** and never reach that point. A
+rejected promise or a throw in any HTTP route answers that request with 500. A malformed Socket.IO
+packet (for example `null` where an object is expected) is answered with an `error-message` event on
+that socket and counted (`process.socketErrors` in `/api/system/status`).
 
 **Listen errors** (port in use, permission denied, wrong address) and **start-up errors** (data
 directory, lock, damaged configuration) print one line and exit with the codes above.
@@ -734,21 +794,23 @@ process start time (Linux), the host name, the start date and the version; it is
 and refreshed every 10 s. A second instance on the same directory exits 6 with
 `[manifold] FATAL: another Manifold (pid ... on ..., started ...) is already using the data directory ...`.
 A lock left by a process that died without removing it (SIGKILL, power cut, OOM kill) is taken over
-automatically, with a warning in the log and a notice in `/api/system/status`, when: the recorded pid
-is not running; it is this process's own pid (a container restarted with the same pid); on Linux,
-the process now running under that pid started at another time (the pid was reused); or the lock
-belongs to another host and has not been refreshed for 60 s (a data directory on a network share, or
-a re-created container with a new host name). If you are certain no Manifold runs and it still
-refuses, delete `manifold.lock`.
+automatically, with a warning in the log and a notice in `/api/system/status`, in any of these cases:
+
+- the recorded pid is not running;
+- it is this process's own pid (a container restarted with the same pid);
+- on Linux, the process now running under that pid started at another time (the pid was reused);
+- the lock belongs to another host and has not been refreshed for 60 s (a data directory on a
+  network share, or a re-created container with a new host name).
+
+If you are certain no Manifold runs and it still refuses, delete `manifold.lock`.
 
 ## What happens when it crashes or the power fails
 
-What is guaranteed, and how it is checked: `server/test/crash-recovery.test.js` kills the real
-server with SIGKILL at random moments under load (configuration saves, a pipeline into a historian
-that goes down and up, an alert rule, a recording, a Modbus device and a mapping) and restarts it, 25
-times in every test run (`MANIFOLD_KILL_ITERATIONS` for more), then stops it with SIGTERM under load.
-A run of 200 kills (December 2026) lost no acknowledged configuration change and no point that was on
-disk; the SIGTERM at the end lost nothing.
+The guarantees below are tested by `server/test/crash-recovery.test.js`. It kills the server with
+SIGKILL at random moments under load and restarts it, 25 times in every test run
+(`MANIFOLD_KILL_ITERATIONS` for more), and checks that no acknowledged configuration change and no
+point that was on disk is lost. It then stops the server with SIGTERM under load and checks that
+nothing is lost.
 
 - **Configuration.** A change is written to disk (temp file, fsync, rename, directory fsync) before
   its HTTP answer is sent, so a change that was answered 2xx survives a crash or power cut at any
@@ -778,8 +840,8 @@ disk; the SIGTERM at the end lost nothing.
   backoff), mappings and routes resume, and the driver processes of the killed server are gone (they
   exit as soon as the channel to their parent closes; the kill test checks this after every kill).
 
-A power cut is covered by the same fsync discipline; it was not tested by cutting power. Disks or
-controllers that acknowledge writes they have only cached can still lose the last writes.
+A power cut relies on the same fsync calls, but **it has not been tested by cutting power**. Disks
+or controllers that acknowledge writes they have only cached can still lose the last writes.
 
 ### Device drivers that crash, hang or leak
 
@@ -790,8 +852,7 @@ operation](#device-drivers-in-operation)). A driver process that crashes, stops 
 restarted with backoff (0.5 s doubling to 30 s); after more than 5 failures in a minute it is
 **parked**: its devices show the reason, the Devices page shows a banner with a **Restart** button,
 the Overview lists it under Needs attention, and `POST /api/devices/hosts/<hostId>/resume` restarts
-it (as does saving a device of that protocol). The main process keeps serving throughout (tested
-with a driver that crashes, one that blocks its event loop, and one that leaks until V8 aborts it).
+it (as does saving a device of that protocol). The main process keeps serving throughout.
 
 ### Event-loop lag
 
@@ -834,7 +895,7 @@ file (`/etc/manifold/manifold.env` and so on): it holds the token.
 
 ## Docker image
 
-Every `v*` tag publishes `ghcr.io/zbest1000/manifold` — server plus built UI
+Every `v*` tag publishes `ghcr.io/zbest1000/manifold`: the server and the built UI
 in one container. The image sets no token and no `MANIFOLD_HOST`, so without
 `MANIFOLD_AUTH_TOKEN` it binds `127.0.0.1` inside the container and a published
 port reaches nothing (`service/docker/compose.yml` sets both, see [Docker](#docker)):
@@ -846,8 +907,8 @@ docker run -p 5000:5000 \
   ghcr.io/zbest1000/manifold:1.2.0
 ```
 
-The image sets `MANIFOLD_DATA_DIR=/data` — mount a volume there or your
-profiles, history, spill files, and PKI vanish with the container. The image's
+The image sets `MANIFOLD_DATA_DIR=/data`. Mount a volume there, or your
+profiles, history, spill files and PKI are lost with the container. The image's
 `HEALTHCHECK` calls `/ready`, which answers without a token; `/health` is the
 liveness probe. `tini` is PID 1, so signals reach Node and orphans are reaped.
 `docker stop` waits 10 s by default; give it `-t 20` (or `stop_grace_period` in

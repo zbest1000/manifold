@@ -1,4 +1,4 @@
-# 🗺️ Mapping to the UNS
+# Mapping to the UNS
 
 > **Goal:** land device tags in the Unified Namespace as named, typed values
 > that carry their quality and their units, so a consumer can tell "the value
@@ -11,9 +11,9 @@ JSON on this page call the same object a *binding*** (`/api/tags/bindings`).
 This guide says "mapping" for what you do in the UI and keeps `binding` where it
 quotes the API.
 
-This page is the reference for the mapping editor and for what a mapping publishes. New to it?
-Read [The Tags page and the mapping editor](#the-tags-page-and-the-mapping-editor), then the
-[worked examples](#worked-examples-the-exact-messages), which show the exact messages.
+This page is the reference for the mapping editor and for what a mapping publishes. If you are
+new to mappings, read [The Tags page and the mapping editor](#the-tags-page-and-the-mapping-editor),
+then the [worked examples](#worked-examples-the-exact-messages), which show the exact messages.
 
 **Contents:** [The Tags page and the editor](#the-tags-page-and-the-mapping-editor) ·
 [Path is not address](#path-is-not-address) · [Payload layouts](#plain-envelope-or-one-object-per-asset) ·
@@ -143,7 +143,7 @@ The editor in the light theme:
 
 ![The mapping editor in the light theme on an OPC UA mapping: the unit, description and range of the tag come from the server and are marked "from server"](images/mapping-editor-light.png)
 
-**The preview** (right column) is the server's answer, not a guess: a status line
+**The preview** (right column) is computed by the server: a status line
 (**Checked by the server**), counts (**Value topics**, **Largest payload**, **Full
 publish**), and four tabs: **Topics** (the topic tree, with `_status` and `_meta` marked
 *retained*), **Payload** (the example payload of the focused tag, built from the latest
@@ -224,11 +224,11 @@ One topic per tag, `<assetPath>/<name>`, in one of two **formats**:
 | `plain` | the bare value: `23.1`, `true`, `"PUMP-1"` | **no** |
 | `envelope` | `{"v": 23.1, "t": 1795503961422, "q": 192, "u": "degC"}` | yes |
 
-`q` is **192 Good**, **64 Uncertain** or **0 Bad**. `t` is when Manifold read
-the value, as epoch milliseconds (polled protocols have no device timestamp and
-the envelope does not pretend otherwise; for OPC UA the source timestamp is used
-when the server supplies one). `u` is the tag's engineering unit and is **left
-out when the tag has none**.
+`q` is **192 Good**, **64 Uncertain** or **0 Bad**. `t` is epoch milliseconds:
+the source's own timestamp when the source supplies one (OPC UA, MTConnect,
+HTTP/JSON with a `timestampSelector`), and otherwise the time Manifold read the
+value. Most polled protocols have no device timestamp. `u` is the tag's
+engineering unit and is **left out when the tag has none**.
 
 **Use `envelope`** (the editor's default) for anything a consumer might act on.
 With `plain` there is no way to say "bad": when a device drops out, the last
@@ -295,18 +295,19 @@ so stale values do not look live. Recovery republishes as Good.
 The retained **`<assetPath>/_status`** document has exactly this shape:
 
 ```json
-{ "online": true, "since": 1795503961422, "reason": null }
+{ "online": true, "since": 1795503961422, "reason": "connected" }
 ```
 
 `since` is when the current state began (it does not move while the state is
-unchanged); `reason` explains an offline state (`connecting`,
-`connect ECONNREFUSED ...`, `driver host down`) and is `null` when online. It is
+unchanged). `reason` is the source's own description of the state: `connected`
+for an online device or broker, and the cause of an offline state (`connecting`,
+`connect ECONNREFUSED ...`, `driver host down`). The document is
 published at QoS 1, **retained**, whenever the source reports a state, and also
 **as soon as a binding is created or edited while its source is already
 online**, so the topic exists without waiting for the next transition. Turn it
 off per binding with `statusTopic: false` (the `_status` switch under Payload). A
 legacy-template binding publishes it at the template with `{name}` replaced by
-`_status` (or `/_status` appended). Two things to know:
+`_status` (or `/_status` appended).
 
 - Manifold sets **no last-will** for it. If Manifold itself stops, the retained
   `online: true` stays. A consumer that needs to notice a stopped Manifold should
@@ -441,7 +442,7 @@ or every topic under a filter, picking up topics that appear later (at most 2000
 ## IoT devices as a source
 
 Devices found by [IoT devices over MQTT](IoT-Devices-over-MQTT) (Zigbee2MQTT, Z-Wave JS UI, Home
-Assistant discovery, Tasmota, Shelly, ChirpStack, The Things Stack; **experimental — not verified on
+Assistant discovery, Tasmota, Shelly, ChirpStack, The Things Stack; **experimental: not verified on
 real hardware**) are a mapping source of their own, `source.type: "iot"`. **Map to UNS** on the IoT
 over MQTT tab, or choosing the device as the Tags page's source, opens the editor with the tags the
 bridge described: name, unit, type, range, allowed values and description are pre-filled.
@@ -464,7 +465,7 @@ bridge described: name, unit, type, range, allowed values and description are pr
 
 ## Retain, and what is cleaned up
 
-The editor leaves **Retain values** off, on purpose: a retained value
+The editor leaves **Retain values** off because a retained value
 outlives the device that produced it. Turn it on only for slow-changing values a
 late subscriber needs immediately, and then use `envelope` (or the object
 layout) plus a heartbeat so the value is never silently stale. `_status` and
@@ -476,7 +477,7 @@ from its configuration, and when a topic leaves that set Manifold publishes an
 **empty retained message** to it (QoS 1): when you **delete** or **disable** a
 binding, **rename** it (change the asset path, template or broker), switch
 **retain off**, turn `_status` or `_meta` off, or remove a device from a profile
-binding. The limits, so nothing surprises you:
+binding. The limits:
 
 - Every owned topic is also **recorded in a small state file** next to the
   configuration (`binding-retained.json` in the data directory, not in
@@ -502,7 +503,7 @@ binding. The limits, so nothing surprises you:
 Everything in this section is optional; a binding that uses none of it publishes the
 defaults described above.
 
-The examples below were produced by running the code against an S7 filler
+The examples below use an S7 filler
 (`deviceId: filler4`) with these tags: `DB10_speed` (property `speed`, `bpm`,
 range 0..600), `DB10_temp` (`productTemp`, `degC`), `DB10_state` (`state`,
 device-level states `0 Stopped / 1 Running / 2 Faulted`), `DB10_count`
@@ -583,7 +584,7 @@ each `object-per-asset` member:
 |---|---|
 | `v` | the value (required) |
 | `t` | timestamp, ms (source time when the driver has one, else read time) |
-| `q` | quality: 192 good, 0 bad |
+| `q` | quality: 192 good, 64 uncertain, 0 bad |
 | `u` | engineering unit, when the tag has one |
 | `name` | the published property name |
 | `src` | the source address (the device tag key or the OPC UA node id) |
@@ -602,7 +603,7 @@ payloads (the bare value); setting it there warns (`fields-ignored`).
 
 ### Which documents are published
 
-`target.statusTopic: false` and `target.metaTopic: false` still switch the
+`target.statusTopic: false` and `target.metaTopic: false` switch the
 retained `_status` and `_meta` documents off. `target.metaFields` chooses what
 `_meta` lists per property: any of `type`, `unit`, `description`, `range`,
 `source`, `context`, `displayName`, `limits`, `states` (default: all). Leave
@@ -913,7 +914,7 @@ not show a lint delta.
 
 ## Sparkplug as the target
 
-`mode: sparkplug` publishes the device as a proper Sparkplug B device on an
+`mode: sparkplug` publishes the device as a Sparkplug B device on an
 edge node you name (group, edge node, device), with the full BIRTH / DATA /
 DEATH lifecycle (see [Tags and Sparkplug](Tags-and-Sparkplug)).
 
@@ -922,7 +923,7 @@ DEATH lifecycle (see [Tags and Sparkplug](Tags-and-Sparkplug)).
   of everything becoming Double. The datatype is fixed the first time a metric
   is seen, so BIRTH and DATA agree. A value that cannot be represented as that
   type is sent as a null metric, never with a changed type. When a tag's type
-  is unknown, the older behaviour (Int64 or Double by value) applies.
+  is unknown, the datatype is chosen from the value (Int64 or Double).
 - **Metadata in the BIRTH:** `engUnit`, `description`, `engLow`, `engHigh`,
   plus `displayName`, limits and context (see
   [Context on a Sparkplug target](#context-on-a-sparkplug-target)).
@@ -951,14 +952,14 @@ There are **three delivery paths**:
    history survives a broker or historian outage. What is stored: the resolved
    **topic** as the tag name (for the object layout, the per-member topic
    `<assetPath>/<name>`; for a Sparkplug target, `group/edge/device/metric`), the
-   **read timestamp**, the **value itself** (not the envelope) and the
-   **quality**. It is applied after report-by-exception, so deadband applies to
+   sample's **timestamp** (the envelope's `t`), the **value itself** (not the
+   envelope) and the **quality**. It is applied after report-by-exception, so deadband applies to
    history too, and heartbeat repeats are not sent.
    - **Timebase and TimescaleDB only.** A binding that names an InfluxDB
      historian is **rejected at save time**: Manifold's InfluxDB writer stores no
-     quality column, so a Bad sample would look like any other. That is a project
-     decision, not a limitation of the code path; use Timebase or TimescaleDB, or
-     record through a pipeline if you accept losing quality.
+     quality column, so a Bad sample would look like any other. The restriction
+     is deliberate. Use Timebase or TimescaleDB, or record through a pipeline if
+     you accept losing quality.
    - **Use `envelope` or the object layout with this target.** A quality change
      that the target cannot express (`plain`, Sparkplug) is suppressed before it
      reaches the historian. The Bad sample on source loss is recorded for
@@ -970,20 +971,25 @@ There are **three delivery paths**:
    (the quality and timestamp are taken from the envelope either way).
 
 > **Verify before relying on paths 2 and 3 with Timebase.** Manifold's CI exercises the write
-> against `timebase/historian:1.3.4` (2.x is current), but the REST API reference could not be
-> read: whether a sample older than a tag's newest point is ignored, the accepted shape of a Bad
-> sample without a value (Manifold sends `v: null` with the quality), whether samples closer than
-> the advertised 500 ms resolution are kept (avoid faster poll groups with a Timebase target),
-> quality codes, batch limits and tokens are unconfirmed. The checks to run are in
+> against `timebase/historian:1.3.4` (2.x is current). The following have not been confirmed
+> against the Timebase REST API reference:
+>
+> - whether a sample older than a tag's newest point is ignored;
+> - the accepted shape of a Bad sample without a value (Manifold sends `v: null` with the quality);
+> - whether samples closer than the advertised 500 ms resolution are kept (avoid faster poll
+>   groups with a Timebase target);
+> - quality codes, batch limits and tokens.
+>
+> The checks to run are in
 > [Verifying on real hardware](Verifying-on-Real-Hardware#timebase-direct-write).
 
 ## Worked examples: the exact messages
 
-Everything below was produced by running the code (November 2026): a Modbus simulator with one
-device, **Example pump PLC**, a real Manifold backend and an in-process broker, six mappings
-saved through the API, and a subscriber on `docs/#`. Timestamps are real epoch milliseconds from
-that run; the device id is shortened to `...`. The device has these tags (key, address, type,
-property, unit); the simulator holds raw values 215, 1450, a float 12.5 and a coil that is set:
+The messages below are captured output: one device, **Example pump PLC**, on the Modbus
+simulator, six mappings saved through the API, and a subscriber on `docs/#`. Timestamps are epoch
+milliseconds from that run; the device id is shortened to `...`. The device has these tags (key,
+address, type, property, unit). The simulator holds raw values 215, 1450, a float 12.5 and a coil
+that is set:
 
 | key | address | type | property | unit |
 |---|---|---|---|---|
@@ -1082,7 +1088,7 @@ docs/ex5/pump-1/flow                12.5
 ```
 
 `running` and `spare_raw` matched no include pattern. If a tag called `temp_outlet` is added to the
-device tomorrow, it matches `*temp*` and starts publishing on the next profile-store revision,
+device later, it matches `*temp*` and starts publishing on the next profile-store revision,
 without anyone opening the mapping.
 
 ### 6. Rules plus a per-tag override
@@ -1108,6 +1114,7 @@ docs/ex6/pump-1/flow                12.5
   format or the object layout, or keep context in _meta*.
 - With **What _meta lists per tag** reduced to *Unit* only (`metaFields: ["unit"]`) and context *Nowhere*, the preview's
   `_meta` tab shows `{"properties":{"water_temperature":{"unit":"°C"}},"updatedAt":...}`.
+
 ### Editing, and what is cleaned up
 
 Rename the asset path, switch a mapping off, delete it, or turn `_meta` off, and Manifold publishes an empty

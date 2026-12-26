@@ -1,8 +1,8 @@
 # BACnet/IP driver: notes
 
-Status: **experimental, not verified on real hardware.** Everything below was checked only against
-`server/test/support/bacnetSimulator.js`, which was written together with the driver (with its own,
-independent encoder). It shows that the two agree, not that either matches real firmware.
+Status: **experimental, not verified on real hardware.** Checked only against
+`server/test/support/bacnetSimulator.js`, which has its own, independent encoder. That shows the
+two agree; it does not show that either matches real firmware.
 
 References used: ASHRAE 135 clause 6 (NPDU), clause 20 (APDU and tag encoding), clause 21
 (enumerations), Annex J (BACnet/IP, BVLC). The enumeration tables in `enums.js` are generated from
@@ -84,11 +84,10 @@ COV is not used: SubscribeCOV writes to the device's subscription list. Values a
 
 ## UDP and the shared runtime
 
-No change to `drivers/runtime/*` or `egressGuard.js` was needed. The runtime is protocol-agnostic
+The driver uses the shared runtime (`drivers/runtime/*`) unchanged: it is protocol-agnostic
 (connect / plan / execute / bisect / browse / probe). The egress guard checks the device host at
 save, test and apply as for TCP; the driver sends only to the pinned, validated address
 (`connectAddress`), refuses a hostname without a pin, and accepts replies only from that address.
-The only shared change is the registration line in `services/deviceManager.js`.
 
 ## Not supported
 

@@ -13,8 +13,8 @@ live and maps nodes into the Unified Namespace. It never writes to a server.
 
 An exact duplicate of an existing connection (the same endpoint URL, written any way: case, `localhost`,
 the default port 4840 and a trailing slash do not matter; the same security mode and policy; the same user)
-is refused inline, naming the existing connection, with a button to edit it instead (`409 { code: "duplicate",
-existing }`). A refused connect is reported once, in the form. **Edit** reconnects with the new settings; if
+is refused in the form (`409 { code: "duplicate", existing }`). The message names the existing connection and
+offers a button to edit it. A refused connect is reported once, in the form. **Edit** reconnects with the new settings; if
 someone else saved the connection since you opened it, the save is refused (`409 stale`) and the conflict
 dialog offers Keep mine, Take theirs or Cancel.
 
@@ -77,8 +77,7 @@ Errors name what to do: wrong user name or password, anonymous access refused, t
 
 ## What is verified
 
-Everything above is tested against a real OPC UA server (node-opcua) in the server tests and the UI
-end-to-end suite. **Not verified:** Kepware, Siemens S7-1500, Ignition, Prosys and other servers, their
+Everything above is tested against one OPC UA server, node-opcua's. **Not verified:** Kepware, Siemens S7-1500, Ignition, Prosys and other servers, their
 security policies and quirks, and tens of thousands of monitored items. Network discovery verifies an OPC UA
 server with a real GetEndpoints (security None, no session) and shows its application name and the security it
 offers; a listener that does not answer the UA-TCP Hello is not reported.

@@ -1,4 +1,4 @@
-# 📡 IoT devices over MQTT
+# IoT devices over MQTT
 
 > **Goal:** see the Zigbee, Z-Wave, Wi-Fi and LoRaWAN devices that a bridge or gateway already
 > publishes on your broker as **devices with named tags, units and types**, and map them into the
@@ -11,11 +11,11 @@ configure or control any device, and it never publishes to their command topics 
 `cmnd/...`, `.../command`, `.../rpc`, Z-Wave `.../set`, LoRaWAN downlinks). There is no switch to
 turn that on.
 
-> **Experimental — not verified on real hardware.** This was built and tested against an in-process
+> **Experimental: not verified on real hardware.** Detection is tested only against an in-process
 > simulator that reproduces each project's documented MQTT messages
-> (`server/test/support/iotMqttSimulator.js`), not against real bridges, gateways or devices.
-> Expect differences in the field; the formats handled and the known gaps are listed in
-> `server/services/iot/NOTES.md`.
+> (`server/test/support/iotMqttSimulator.js`). It has not been run against real bridges, gateways
+> or devices, so expect differences in the field. The formats handled and the known gaps are
+> listed in `server/services/iot/NOTES.md`.
 
 ## What is recognised
 
@@ -59,11 +59,11 @@ comes from. Diagnostics (link quality, RSSI, battery) can be hidden.
 
 Quality:
 
-- **Good** - read from the latest message.
-- **Uncertain** - the tag is known but the last message did not contain it (a missing attribute),
+- **Good**: read from the latest message.
+- **Uncertain**: the tag is known but the last message did not contain it (a missing attribute),
   or a Home Assistant template could not be evaluated by Manifold (*template not supported*; the
   raw payload is shown instead).
-- **Bad** - the device is offline (availability topic, LWT, dead Z-Wave node, bridge or gateway
+- **Bad**: the device is offline (availability topic, LWT, dead Z-Wave node, bridge or gateway
   offline) or the broker is disconnected.
 
 Where the payload carries a time (Zigbee2MQTT `last_seen`, Z-Wave `lastUpdate`, ChirpStack
@@ -89,8 +89,8 @@ plain payloads, `_meta` and `_status`, Sparkplug targets, deadbands, history.
 
 - At most 2000 devices and 50 000 tags per broker, 400 tags per device (`MANIFOLD_IOT_MAX_DEVICES`,
   `MANIFOLD_IOT_MAX_TAGS`). Payloads over 256 KB and JSON nested deeper than 24 levels are refused
-  and counted; a payload a parser cannot read is counted per convention and shown as *unreadable*;
-  ingest carries on.
+  and counted. A payload a parser cannot read is counted per convention and shown as *unreadable*.
+  In both cases ingest carries on.
 - Home Assistant value templates are evaluated by a small built-in evaluator that supports
   `{{ value }}`, `{{ value_json.a.b }}`, `value_json['a']`, `| float`, `| int`, `| round(n)` and
   arithmetic. Nothing else is evaluated, and no template code is ever executed.

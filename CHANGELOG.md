@@ -32,7 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [1.1.0] - 2026-12-05
 
 The first public release. Everything in Manifold is new in this version, so this entry describes what it
-contains rather than what changed. The release notes are in
+contains. The release notes are in
 [docs/releases/v1.1.0.md](docs/releases/v1.1.0.md).
 
 ### Highlights
@@ -82,13 +82,15 @@ contains rather than what changed. The release notes are in
   with them. The procedure for engineers with real devices is
   [Verifying on real hardware](docs/wiki/Verifying-on-Real-Hardware.md).
 - **OPC UA was verified only against node-opcua's server**, not against Kepware, Siemens, Ignition or Prosys.
-- **The Windows and macOS installers have not been run on real machines**, and the Linux installer only as a
-  rehearsal.
+- **The Windows and macOS installers have not been run on real machines**, and the Linux installer only in its
+  `--dry-run` mode.
 - **Historian points still in memory are lost on a hard kill or power cut** (up to about two seconds). A normal
   stop loses none.
 - **CoAP over DTLS (`coaps://`) is not supported**, and the HTTP drivers do not implement digest authentication.
-- **The public test-broker presets were written from memory**; their host names and ports were not checked.
-- **The Timebase REST API reference could not be read**, so some details of that historian target are unconfirmed.
+- **The host names and ports of the public test-broker presets were not checked** against the operators'
+  documentation.
+- **Some details of the Timebase historian target are unconfirmed** (ordering of old samples, Bad samples without a
+  value, quality codes).
 - The full list is in [Known issues](docs/KNOWN-ISSUES.md).
 
 [Unreleased]: https://github.com/zbest1000/manifold/compare/v1.1.0...HEAD

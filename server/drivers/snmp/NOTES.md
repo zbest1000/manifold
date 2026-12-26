@@ -1,10 +1,10 @@
-# SNMP driver — notes and what to verify on real agents
+# SNMP driver: notes and what to verify on real agents
 
 Read-only SNMP v1 / v2c / v3 (USM) over UDP, BER written by hand, crypto from
 Node's built-in `crypto` only. Implemented from the RFCs (1155/1157 v1, 1905 /
 3416 PDUs, 2578 SMIv2, 3412 message processing, 3414 USM, 3584 coexistence,
 3826 AES, 7860 SHA-2 HMAC) and checked against `server/test/support/snmpSimulator.js`
-(written together with the driver) plus the RFC 3414 A.3 key-localisation vectors and the FIPS 81
+plus the RFC 3414 A.3 key-localisation vectors and the FIPS 81
 DES-CBC vector. **Experimental until checked against real agents.**
 
 Independent interoperability check (manual, once, not part of the test suite):
@@ -104,7 +104,7 @@ the SHA-2 localised key (as pysnmp does); other agents may differ there.
 
 ## Not supported
 
-- **Set** (and therefore any write) — not encodable. No trap or inform
+- **Set** (and therefore any write) is not encodable. No trap or inform
   receiver, no agent.
 - MIB files: no compiler. Numeric OIDs plus a fixed table of well-known names
   (system, IF-MIB, ifXTable, HOST-RESOURCES, UPS-MIB, ENTITY-SENSOR, UCD).

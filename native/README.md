@@ -2,9 +2,9 @@
 
 **Not used by Manifold.** Nothing in the server, the client, the MCP server, the Docker images
 or CI builds, loads or tests this directory (`.dockerignore` excludes it). It is a standalone
-Rust (`napi-rs`) crate that answered one question: would moving the MQTT ingest and coalescing
-hot path (`TopicStore`: `ingest`, `ingest_batch`, `drain`, `get_topics`, counts) to Rust make the
-server faster? The answer was no, and the server uses the JavaScript store in
+Rust (`napi-rs`) crate that measured whether moving the MQTT ingest and coalescing hot path
+(`TopicStore`: `ingest`, `ingest_batch`, `drain`, `get_topics`, counts) to Rust would make the
+server faster. It would not, so the server uses the JavaScript store in
 `server/services/topicStore.js`.
 
 ## What was measured

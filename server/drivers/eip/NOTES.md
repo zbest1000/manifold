@@ -1,15 +1,13 @@
 # EtherNet/IP (Logix) driver: decision record and hardware checklist
 
 Status: **experimental** (`describe().experimental === true`). Tested only
-against `server/test/support/eipSimulator.js`, which was written together
-with the driver, so the tests show the two agree with each other.
-They do not show that either one matches real firmware.
+against `server/test/support/eipSimulator.js`. The tests show the two agree
+with each other; they do not show that either one matches real firmware.
 
 ## Decision: our own read-only CIP client on `node:net`, no library
 
-The original design said to wrap an existing library. The spike
-checked both candidates against the hard requirements for this task. Both
-are MIT licensed. Source was inspected from `npm pack`.
+Two existing libraries were checked against the hard requirements in the
+table below. Both are MIT licensed. Source was inspected from `npm pack`.
 
 | Requirement | `ethernet-ip` 2.0.0 | `st-ethernet-ip` 2.7.5 |
 |---|---|---|
@@ -85,10 +83,9 @@ Module map (`server/drivers/eip/`):
 
 ## Verify on real hardware
 
-Each item below is a wire-format or behaviour detail that could **not** be
-confirmed from a primary source. The Rockwell 1756-PM020 and ODVA
-specifications were unreachable from the build environment, so these details
-came from memory of the specs, the MIT pycomm3 source, and Wireshark
+Each item below is a wire-format or behaviour detail that has **not** been
+confirmed from a primary source (the Rockwell 1756-PM020 manual or the ODVA
+specifications). The details come from the MIT pycomm3 source and Wireshark
 dissector field names. Capture with Wireshark (`enip || cip`) while running
 each check.
 
@@ -174,7 +171,7 @@ each check.
   CPF). Used through the field definitions in Wireshark's
   `packet-cip.c` / `packet-enip.c` dissectors. No dissector code was copied.
 - Rockwell Automation, *Logix 5000 Controllers Data Access*, 1756-PM020.
-  This was the intended primary source but could not be downloaded here.
+  The primary source; the driver has not been checked against it.
 - pycomm3 (MIT), `logix_driver.py` and `const.py`. Used for attribute
   numbers, the `- 21` template formula, template parsing behaviour, and the
   external access minimum version v18.

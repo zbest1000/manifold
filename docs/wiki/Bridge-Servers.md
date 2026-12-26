@@ -1,4 +1,4 @@
-# 🔌 Matter and Z-Wave bridge servers
+# Matter and Z-Wave bridge servers
 
 > **Goal:** read Matter and Z-Wave devices through the bridge server that already runs them, as
 > devices with tags you can map into the UNS. Part of [Devices and Drivers](Devices-and-Drivers):
@@ -13,8 +13,6 @@ devices or the radio itself:
 | `matter-server` | The open-source **Matter Server** (python-matter-server, and its matter.js-based successor, which keeps the same API) | `ws://<host>:5580/ws` |
 | `zwave-js` | **Z-Wave JS Server** (`@zwave-js/server`) | `ws://<host>:3000` |
 
-Stated plainly:
-
 - **Manifold only reads through the bridge.** It does not commission, pair,
   include, exclude, interview, heal, update firmware, or remove anything, and
   it does not control or write to any device. Commission and include devices
@@ -25,7 +23,7 @@ Stated plainly:
   value updates when the device reports on its own. The Matter driver reads the
   server's attribute cache too; only the **Probe** button sends a live Matter
   read (`read_attribute`) to the node.
-- **Experimental — not verified on real hardware.** Both drivers were tested only against
+- **Experimental: not verified on real hardware.** Both drivers were tested only against
   in-process simulators of the two servers' WebSocket APIs
   (`server/test/support/matterServerSimulator.js`, `zwaveJsServerSimulator.js`), written from
   their public documentation. They carry the **Experimental** badge.
@@ -45,16 +43,16 @@ server version, the API schema it agreed on and the node count.
   add-on. Then use `ws://<home-assistant-host>:<that port>/ws`.
 - **Home Assistant, Z-Wave JS add-on**: the same for its 3000/tcp entry under
   **Configuration → Network**. Then `ws://<home-assistant-host>:<that port>`.
-  These menu names were taken from the add-on documentation, not checked on a
-  live installation.
-  With **Z-Wave JS UI**, enable **Settings → Home Assistant → WS Server** and use
+  The menu names for both add-ons come from the add-on documentation and have
+  not been checked on a live installation.
+- **Z-Wave JS UI**: enable **Settings → Home Assistant → WS Server** and use
   its port (3000 by default).
 - Neither server authenticates clients: whoever reaches the port can control
   every device. Keep it on a trusted network. If you put an authenticating
   reverse proxy in front (wss), enter its token in **Bearer token**; it is sent as
   `Authorization: Bearer`, stored with the device and never shown again or
-  exported. TLS certificates are verified; for a private CA paste it in **CA
-  certificate**, or pin a self-signed proxy's **certificate fingerprint**;
+  exported. TLS certificates are verified. For a private CA paste it in **CA
+  certificate**, or pin a self-signed proxy's **certificate fingerprint**.
   **Do not verify the TLS certificate** is an explicit per-device opt-out (the
   same TLS settings as the HTTP drivers).
 - The host passes the same egress guard and address pinning as every device:

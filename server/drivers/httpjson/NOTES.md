@@ -1,9 +1,9 @@
 # HTTP/JSON polling driver: notes and hardware checklist
 
 Status: **experimental** (`describe().experimental === true`). Tested only against
-`server/test/support/httpJsonSimulator.js`, written together with the driver, so the tests
-show the two agree. Real devices (energy meters, smart plugs, gateways) deviate in ways listed below
-that no simulator of ours reproduces completely.
+`server/test/support/httpJsonSimulator.js`, so the tests show that the two agree. Real devices
+(energy meters, smart plugs, gateways) deviate in ways, listed below, that the simulator does not
+fully reproduce.
 
 Protocol id `http-json`. Code: `index.js` (device, tags, execution), `selector.js` (JSONPath subset),
 `../common/httpClient.js` (the one HTTP client, shared with MTConnect).

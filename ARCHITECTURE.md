@@ -1,8 +1,8 @@
 # Manifold architecture
 
 This document describes how Manifold is built: the system layout, the message
-hot path, each subsystem, the API surface, protocol behavior worth knowing,
-the client, and the testing strategy. The README stays short; the details live here.
+hot path, each subsystem, the API surface, protocol behaviour that shaped the
+implementation, the client, and the testing strategy.
 
 **Terminology.** The UI says **mapping** for what the API, the stored configuration and this
 document's server sections call a **binding** (`/api/tags/bindings`, `source`, `target`, `rbe`).
@@ -12,8 +12,8 @@ person does in the editor.
 
 ## Diagrams
 
-Every diagram below is Mermaid source, drawn from the code (module names are real files under
-`server/`). Each sits next to the text it explains:
+Every diagram is Mermaid source, and the module names in them are real files under `server/`.
+Each diagram sits next to the text it explains:
 
 | Diagram | Where |
 | --- | --- |
@@ -268,7 +268,7 @@ directory fsync); append-only files terminate a torn last line before appending.
 
 ## Message hot path
 
-The server is built to survive high publish rates. The design rule: per-message
+The server is built for high publish rates. The design rule: per-message
 work is minimal and allocation-free; everything expensive is deferred to a
 coalesced flush that is bounded by *topics touched*, not messages received.
 Sparkplug is the one deliberate exception, described below.
@@ -363,8 +363,8 @@ universal convention (Mosquitto listens on 9001, reverse proxies on 443).
 inbound user properties, content type, response topic, and correlation data
 are decoded onto the message (correlation data as base64), and the publish
 API takes `properties` (`userProperties`, `contentType`, `responseTopic`) on
-`POST /publish`. Properties are silently dropped on v4 sessions — mqtt.js
-errors if they are sent there.
+`POST /publish`. Properties are silently dropped on v4 sessions, because mqtt.js
+raises an error if they are sent there.
 
 The intake subscription itself is configurable per broker (`subscribeFilter`,
 default `#`), including shared subscriptions: `$share/<group>/<filter>` works
@@ -383,7 +383,7 @@ pipeline previews and alert rules run on the same index.
 
 ## UNS derivation
 
-The UNS view is derived entirely from observed traffic — there is no separate
+The UNS view is derived entirely from observed traffic; there is no separate
 registration step. The client keeps per-path activity, value, and rate maps
 fed by the message stream, aggregated up the ancestor chain. Staleness is
 per-topic: an EMA of inter-arrival gaps means a topic publishing every 500 ms
@@ -441,7 +441,7 @@ Three backends share one write interface (`writePoints`):
 | TimescaleDB / PostgreSQL | batched parameterized INSERT | table auto-created, promoted to hypertable when the extension exists; stores `quality`; identifier allow-list; pooled connections with bounded connect/query timeouts; the pool is keyed by the whole connection config, so an edited password or TLS setting takes effect |
 | Timebase (Flow Software) | TVQ REST on `:4511` | datasets auto-create; write path overridable per instance; quality is carried (Bad is preserved), each tag's samples are sent oldest-first; Timebase's native MQTT/Sparkplug ingestion is an equally valid path |
 
-Delivery always goes through the **outbox** — engines never call a historian
+Delivery always goes through the **outbox**; engines never call a historian
 directly:
 
 ```mermaid
@@ -512,13 +512,11 @@ flowchart LR
   most `maxPoints` (default 1000) buckets, so a month of 1 Hz data comes back
   as ~1000 averaged points, not 2.6M rows.
 - Flux has no parameter binding over the raw `/query` endpoint, so tag names
-  are strictly validated and quoted rather than interpolated cleverly;
-  TimescaleDB queries are parameterized.
+  are strictly validated and quoted. TimescaleDB queries are parameterized.
 - Timebase read-back uses the same documented dataset GET the CI integration
   test exercises; the API returns raw TVQs, so downsampling happens locally.
-  Tag listing has no Timebase endpoint — Trends falls back to manual entry.
-- **Unverified Timebase behaviour.** The REST API reference could not be read
-  when the device work was written. Not confirmed: that a point older than a
+  Tag listing has no Timebase endpoint, so Trends falls back to manual entry.
+- **Unverified Timebase behaviour.** Not confirmed: that a point older than a
   tag's newest is ignored (the outbox is ordered as if it were), the shape
   Timebase accepts for a Bad sample with no value (Manifold sends `v: null`
   with the quality), whether samples closer than its advertised 500 ms
@@ -547,11 +545,11 @@ evaluation paths:
   `new-topic`) evaluate on a 15 s interval against the topic index.
 - **Value rules** (`value-threshold`) ride the live message tap: a dot-path
   `field` into the JSON payload (or the payload itself) is compared against
-  `value` with one of `>`, `>=`, `<`, `<=`, `==`, `!=` — at message latency,
-  not poll latency. The rule table is compiled (filters and field paths
-  pre-split, disabled rules excluded, rebuilt only on profile revision
-  change — the same pattern as the pipeline engine), so steady-state
-  per-message cost is an integer compare plus array walks.
+  `value` with one of `>`, `>=`, `<`, `<=`, `==`, `!=`, at message latency,
+  not poll latency. The rule table is compiled in the same way as the pipeline
+  engine's (filters and field paths pre-split, disabled rules excluded, rebuilt
+  only on profile revision change), so steady-state per-message cost is an
+  integer compare plus array walks.
 
 Alarm lifecycle (per rule, and per concrete topic for wildcard value rules):
 
@@ -598,7 +596,7 @@ address is refused. No role gets the URL back: rule answers carry `hasWebhook` a
 
 ### The tag-source abstraction
 
-A binding no longer knows about OPC UA. `TagBindings` consumes **tag sources**:
+A binding does not know about OPC UA. `TagBindings` consumes **tag sources**:
 adapters registered with `registerSource(type, adapter)` that emit two
 normalized events (`server/services/tagSources/`):
 
@@ -733,16 +731,16 @@ warns); `target.metaFields` picks `_meta` fields. Sparkplug targets put
 displayName, limits (`limitLoLo`..`limitHiHi`) and context (String properties)
 into BIRTH; `reconcile()` compares each unit's BIRTH properties and calls
 `SparkplugPublisher.refreshMetadata`, which re-issues DBIRTH for a born, online
-device with the normal seq rules. With none of these options a binding's topics,
-payloads and `_meta` are byte-for-byte what they were
-(`test/fixtures/mapping-legacy.json`).
+device with the normal seq rules. A binding that uses none of these options
+publishes byte-for-byte the same topics, payloads and `_meta` as it did before
+the options existed (`test/fixtures/mapping-legacy.json`).
 
 **Compiled publish plan.** The compiled index (rebuilt on profile-store
 revision) holds per unit the field lists and a `tagByName` map whose tags carry
 their transform plan, labels map, precision, per-tag deadband, frozen merged
 context and precomputed Sparkplug properties. The hot path does one map lookup
-per sample (as before) and reuses a single transform scratch object; tags that
-use none of the options take the legacy payload path unchanged.
+per sample and reuses a single transform scratch object; tags that use none
+of the options take the legacy payload path unchanged.
 
 **Units.** A binding expands into **units**, one per (source, asset) pair: a plain
 binding is one unit; a `device-profile` binding is one unit per instance of the
@@ -870,16 +868,15 @@ Semantics (covered by `bindings-v2.test.js`, `mapping-phase4.test.js`,
 - **Lifecycle.** When a source comes (back) online its monitored items are
   re-requested; a failed monitor request retries on a slow timer; editing or
   deleting a binding resets its state (`reconcile`), which is also called after
-  a profile edit and after a config import. The old defect where OPC UA bindings
-  went silent after a restart, an edit or a delete is gone.
+  a profile edit and after a config import.
 - **Time and quality of Sparkplug-source bindings** are the metric's own
   timestamp and quality; unlike pipelines and the recorder (`messageTime`: a
   source time before 2000-01-01 or more than 24 h ahead is replaced by arrival
   time) they apply no plausibility window.
 
-**Bindings never write toward devices**, and this is enforced where the bytes
-are built, not by the binding engine's good manners: the engine has no write
-path at all, and every device driver builds all outgoing frames through one
+**Bindings never write toward devices.** This is enforced where the bytes
+are built: the engine has no write path at all, and every device driver
+builds all outgoing frames through one
 encoder with an allowlist (Modbus function codes 1 to 4; S7 setup communication,
 Read Var and SZL reads; CIP session and connection management, Read Tag,
 Read Tag Fragmented, Multiple Service Packet with every inner service checked,
@@ -1116,7 +1113,7 @@ device).
 **Samples.** A sample is `{ key, v, type, q, qReason?, tRead, tSource? }`. The runtime
 sets `qReason` to `disconnected`, `quarantined`, `unit-down` or `device-exception`;
 drivers add their own (`decode`, `unavailable`, `stale`, `layout` and others). Polled
-protocols have no device timestamp, so `tRead` is the honest timestamp; `tSource` is
+protocols have no device timestamp, so `tRead` is the only timestamp; `tSource` is
 set only by a driver whose device supplies one (MTConnect).
 
 **Refusal reasons.** A tag that a device refuses (an S7 CPU with PUT/GET off or
@@ -1162,8 +1159,8 @@ flowchart LR
 Unknown server certificates are never auto-accepted: they land in
 `rejected/`, listed by `GET /api/opcua/trust`, and are promoted by thumbprint
 (`POST /api/opcua/trust`) or by an explicit trust-on-first-connect flag on
-the connection. A trust failure produces an actionable error naming both
-paths instead of a bare `BadSecurityChecksFailed`.
+the connection. The error for a trust failure names both paths, in place of a
+bare `BadSecurityChecksFailed`.
 
 `POST /api/opcua/discover` asks an endpoint URL for its available endpoints
 (security mode/policy combinations), so the right mode can be picked before
@@ -1332,8 +1329,8 @@ coordinates.
 - **Force layout** runs d3-force in a Web Worker
   (`client/src/graph/forceLayoutWorker.js`, 30k-node cap) so layout ticks
   never block the UI thread.
-- **3D** (`ForceGraph3D.jsx`) is real three.js: nodes are one `InstancedMesh`
-  of low-poly spheres, smooth at 50k nodes, with analytic ray-sphere picking
+- **3D** (`ForceGraph3D.jsx`) uses three.js: nodes are one `InstancedMesh`
+  of low-poly spheres, sized for 50k nodes (measured on a software renderer only), with analytic ray-sphere picking
   instead of triangle raycasting. three.js is a lazy chunk loaded only when
   the 3D view opens.
 - **WebGL 2D** remains the renderer for very large namespaces (60k+ topics).
@@ -1498,9 +1495,9 @@ never echoed by the API (device secrets come back as `null`, webhooks as `hasWeb
 secret does not follow an endpoint change: changing a connection's scheme, host or port
 without supplying the secret again is refused with 400 `secret-required`
 (`services/endpointIdentity.js`). `server/data/` is written mode
-0600/0700. It is not encrypted: without a real key-management story,
-at-rest encryption of a file the server must read on boot adds no protection, so
-the honest measure is file permissions plus host security.
+0600/0700. It is not encrypted: the server must read the file at boot, so
+without separate key management, encryption at rest would add no protection.
+The protection is file permissions and host security.
 
 **Devices.** Creating or editing a device is admin-only and audited. The drivers
 are read-only by construction (see
@@ -1517,7 +1514,7 @@ endpoint cannot pin a request handler forever.
 
 ## Protocol notes
 
-Observed behavior that shapes the implementation:
+Observed behaviour that shapes the implementation:
 
 - **EMQX default ACL and QoS 1 wildcards.** Stock EMQX denies `#`
   subscriptions at QoS 1+ from non-localhost clients, and its default
@@ -1529,8 +1526,7 @@ Observed behavior that shapes the implementation:
   production deployment backing a UNS platform would.
 - **Mosquitto has no per-client subscription API.** `mosquitto_ctrl` manages
   accounts and ACLs, not live subscriptions, so consumer resolution against
-  mosquitto is limited to observed traffic. The UI states this rather than
-  implying MQTT exposes more than it does.
+  mosquitto is limited to observed traffic. The UI says so.
 - **Sparkplug edge death cascades to devices**, per specification, and the
   registry applies this when an NDEATH arrives.
 - **Sparkplug DATA is a delta.** Only changed metrics are sent, which is why
@@ -1781,11 +1777,11 @@ uses returns 409.
 
 ## MCP tools
 
-83 tools, covering reads and mutations across the whole backend (there are no
-device-specific tools yet; devices and profiles are managed through the REST API
-and the UI; `binding_save` accepts `device`, `device-profile`, `opcua`, `sparkplug`, `mqtt`
-and `iot` sources, with the selection rules, overrides, fields and context options passed
-through). Mutating
+83 tools, covering reads and mutations across the whole backend. There are no
+device-specific tools yet: devices and profiles are managed through the REST API
+and the UI. `binding_save` accepts `device`, `device-profile`, `opcua`, `sparkplug`, `mqtt`
+and `iot` sources, and passes the selection rules, overrides, fields and context options
+through. Mutating
 tools say so in their descriptions, and every call goes through the same
 authenticated REST API (and therefore the same audit log) as the UI.
 
@@ -1814,7 +1810,7 @@ authenticated REST API (and therefore the same audit log) as the UI.
 each file as a child and streams results over an IPC pipe whose framing corrupts intermittently
 on CI runners ("Unable to deserialize cloned data"; observed on Node 20 and 22, including at
 concurrency 1). Direct execution produces the same TAP output and exit semantics with no IPC.
-There are 96 test files; the main areas:
+There are 103 test files; the main areas:
 
 | Area | Files |
 | --- | --- |
@@ -1839,7 +1835,7 @@ show that driver and simulator agree, not that either matches real firmware.
 that change over time (the `docker-compose.yml` stack uses it); `docker/simulator/sim.js` publishes a plant
 namespace and Sparkplug B traffic for the demo broker.
 
-**Client unit tests** (`cd client && npm test`, Vitest, 46 files in `client/src/test/`) cover the
+**Client unit tests** (`cd client && npm test`, Vitest, 47 files in `client/src/test/`) cover the
 pure logic: topic matching, graph builders and coverage, UNS tree and helpers, payload diff,
 `canvasKit` and `canvasTheme`, chart maths, device status, tag and profile models (including the
 bulk CSV parser), the mapping model and preview model, and the Pipelines and Settings models.
@@ -1874,17 +1870,18 @@ container; service-wait fails by name; container logs dumped on failure), `mcp` 
 check), `e2e` (UI smoke and accessibility: builds the client, installs Chromium, `npm run e2e`, uploads the
 report), `site` (builds the website without deploying, so a docs change that breaks it fails
 before merge) and `audit` (`npm audit --omit=dev --audit-level=high` for server, client, mcp and site).
-Version tags (`v*`) additionally build and publish the `ghcr.io/zbest1000/manifold` image
-(`release.yml`); `pages.yml` builds the website from the repository and publishes it on every
-change to its inputs on `main` and after each release; `wiki.yml` mirrors `docs/wiki/` into the
-GitHub wiki.
+Three more workflows run outside CI. `release.yml` runs on a version tag (`v*`) or when started
+from the Actions tab; it builds and publishes the `ghcr.io/zbest1000/manifold` image and the
+release archives ([RELEASING](docs/RELEASING.md)). `pages.yml` builds the website from the
+repository and publishes it on every change to its inputs on `main` and after each release.
+`wiki.yml` mirrors `docs/wiki/` into the GitHub wiki.
 
 ## Performance notes
 
 The pure-JS hot path sustains ~4M messages/s ingest on commodity hardware. A
 Rust/napi implementation of the same store was benchmarked (`native/`):
 Rust wins when Rust owns the loop (12M/s) but loses through per-message or
-batched FFI (2.8M/s and 1.4M/s) — the napi boundary costs more than the work
-it saves. The struct-of-arrays JS store also recovered most of Rust's memory
+batched FFI (2.8M/s and 1.4M/s), because the napi boundary costs more than the
+work it saves. The struct-of-arrays JS store also recovered most of Rust's memory
 advantage (425 MB vs 380 MB at 1M topics). The addon is kept as a
-reproducible benchmark, not a dependency.
+reproducible benchmark and is not a dependency.

@@ -1,4 +1,4 @@
-# Z-Wave JS Server driver (`zwave-js`) — notes
+# Z-Wave JS Server driver (`zwave-js`): notes
 
 Status: **experimental, not verified against real hardware or a real Z-Wave JS Server.** Tested
 against `server/test/support/zwaveJsServerSimulator.js` only.

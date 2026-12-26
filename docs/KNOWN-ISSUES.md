@@ -1,6 +1,6 @@
 # Known issues
 
-What is still open in Manifold 1.2.0, checked against the code. Fixed defects are in the
+What is still open in Manifold 1.2.0. Fixed defects are in the
 [CHANGELOG](../CHANGELOG.md); how to report a security problem is in [SECURITY.md](../SECURITY.md).
 
 ## Not verified
@@ -10,36 +10,42 @@ What is still open in Manifold 1.2.0, checked against the code. Fixed defects ar
   experimental. The procedure for engineers with devices is
   [Verifying on real hardware](wiki/Verifying-on-Real-Hardware.md).
 - **OPC UA was verified only against node-opcua's server**, not against Kepware, S7-1500,
-  Ignition, Prosys or large item counts.
+  Ignition or Prosys, and not with tens of thousands of monitored items.
 - **WebGL and 3D graphs ran only on a software renderer** (SwiftShader in headless Chromium);
   there is no real-GPU performance data.
 - **No screen-reader or manual keyboard audit.** Accessibility is checked automatically (axe on
   every route in both themes, `client/e2e/`) and by the keyboard paths the specs drive.
-- **The public test-broker presets** on the broker form (EMQX, HiveMQ, Mosquitto) were written from
-  memory, not checked against the operators' current documentation.
-- **The published image and archives were not run on a real machine.** The release workflow ran end
-  to end for `v1.1.0`: the image is on GHCR and the archives match `SHA256SUMS`
-  ([RELEASING](RELEASING.md)). Nobody has yet installed from them on a real machine.
-- **The outbound proxy was checked only against a simulator** written with it, not against a real
-  corporate proxy (Squid, Zscaler, an authenticating proxy) or a real cloud broker. OPC UA cannot use
-  the proxy.
-- **The service installers were not run on their target systems.** `service/windows/` was never run
-  on Windows and `service/macos/` never on macOS (both written and reviewed on Linux; no PowerShell
-  was available to check the scripts' syntax). `service/linux/manifold.service` passed
-  `systemd-analyze verify` and `systemd-analyze security`, and `install.sh` was checked with
-  shellcheck and its `--dry-run` mode, but neither ran under a real systemd. The Docker image
-  changes (tini, the `/ready` health check) and `service/docker/compose.yml` were not built or run
-  (no Docker daemon); the compose file was checked with `docker compose config` and the server was
-  run as an unprivileged user with a read-only app folder, as the container runs it.
+- **The public test-broker presets** on the broker form (EMQX, HiveMQ, Mosquitto): their host names
+  and ports have not been checked against the operators' current documentation.
+- **Nobody has installed the published image or archives on a real machine.** The release workflow
+  ran end to end for `v1.1.0`: the image is on GHCR and the archives match `SHA256SUMS`
+  ([RELEASING](RELEASING.md)).
+- **The service installers have not been run on their target systems.**
+  - Windows: `service/windows/` has never been run on Windows, and the PowerShell scripts have not
+    been syntax-checked.
+  - macOS: `service/macos/` has never been run on macOS.
+  - Linux: `service/linux/manifold.service` passed `systemd-analyze verify` and
+    `systemd-analyze security`, and `install.sh` was checked with shellcheck and its `--dry-run`
+    mode. Neither has run under a real systemd.
+  - Docker: the image's tini init and `/ready` health check, and `service/docker/compose.yml`, have
+    not been run under a Docker daemon. The compose file was checked with `docker compose config`,
+    and the server was run as an unprivileged user with a read-only app folder, as the container
+    runs it.
 - **A power cut was not tested.** The crash test kills the process (SIGKILL); surviving a power cut
   relies on the same fsync and directory fsync, and on a disk that does not acknowledge writes it
   has only cached.
 - **The outbound proxy was tested only against a simulator.** `MANIFOLD_PROXY` was checked with an
   in-process HTTP CONNECT proxy (plain and TLS, Basic authentication, refusals, hangs and drops),
-  not against Squid, a corporate proxy appliance or a real cloud broker. TimescaleDB through the
-  proxy was checked against a stand-in that speaks only the PostgreSQL start-up exchange.
-- **Timebase details beyond writes are unconfirmed**: ordering of old samples, the shape of a Bad
-  sample without a value, quality codes and batch limits (`server/services/historians.js`).
+  not against Squid, Zscaler, another corporate proxy appliance or a real cloud broker. TimescaleDB
+  through the proxy was checked against a stand-in that speaks only the PostgreSQL start-up
+  exchange.
+- **Timebase details beyond writes and read-back are unconfirmed**: ordering of old samples, the
+  shape of a Bad sample without a value, the 500 ms resolution, quality codes and batch limits
+  (`server/services/historians.js`). Authentication is also unconfirmed: the CI container runs
+  unauthenticated, so the `apiKey` to `Authorization: Bearer` mapping has not been used against a
+  secured instance. CI uses Timebase 1.3.4; 2.x is current.
+- **Shared subscriptions under load.** Intake through `$share/<group>/<filter>` subscribes
+  correctly in the tests; load balancing across several Manifold instances has not been observed.
 
 ## Behaviour to know
 
@@ -51,6 +57,8 @@ What is still open in Manifold 1.2.0, checked against the code. Fixed defects ar
 - **Idle topics are never evicted by default**, so a broker with an unbounded set of topic names
   eventually reaches the topic cap; set `MANIFOLD_TOPIC_IDLE_TTL_MS` ([Operations](wiki/Operations.md)).
 - **Not supported:** CoAP over DTLS (`coaps://`) and HTTP digest authentication.
+- **The WebSocket path defaults to `/mqtt`** (`wsPath`, the EMQX and HiveMQ convention). Mosquitto's
+  WebSocket listener uses no path, so set `wsPath` for such a broker.
 - **Outbound proxy limits** ([Operations](wiki/Operations.md#behind-a-proxy)): HTTP CONNECT with Basic
   authentication only. No SOCKS, no NTLM or Kerberos (Negotiate) proxy authentication, no PAC
   files, and `HTTPS_PROXY`/`HTTP_PROXY` are not read. **OPC UA never uses the proxy** (the client

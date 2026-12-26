@@ -1,7 +1,7 @@
-# 🔔 Alerts
+# Alerts
 
-Alert rules watch the namespace on the server and raise **alarms**. Everything about them is on one
-page, **Observe → Alerts**, in three tabs:
+Alert rules watch the namespace on the server and raise **alarms**. They are managed on one page,
+**Observe → Alerts**, in three tabs:
 
 | Tab | What it is for |
 |---|---|
@@ -11,16 +11,16 @@ page, **Observe → Alerts**, in three tabs:
 
 The **Alerts** item in the sidebar shows a red count while any **critical** alarm is firing and nobody
 has acknowledged it. The Overview's **Needs attention** list links each firing or breached rule
-straight to its alarm on the Active tab (highlighted).
+to its alarm on the Active tab, where it is highlighted.
 
 ## Rules
 
 | Rule | Fires when | Evaluated |
 |---|---|---|
-| 📉 Branch silent | nothing under a path for N seconds | every 15 s |
-| 🔇 Topic silent | a specific topic stops for N seconds | every 15 s |
-| 🆕 New topic | a topic appears (optionally under a prefix) | every 15 s |
-| 📈 Value threshold | a numeric value crosses a limit | **per message**, as it arrives |
+| Branch silent | nothing under a path for N seconds | every 15 s |
+| Topic silent | a specific topic stops for N seconds | every 15 s |
+| New topic | a topic appears (optionally under a prefix) | every 15 s |
+| Value threshold | a numeric value crosses a limit | **per message**, as it arrives |
 
 Every rule has a **severity**: *info*, *warning* (the default) or *critical*. Severity sorts the Active
 tab, colours alarms, feeds the sidebar count (critical only) and labels the Prometheus series.
@@ -42,6 +42,7 @@ shown again, to any role. The editor shows *Set, calls https://hooks.example.com
 and **Remove**; saving without touching it keeps it. Over the API, a rule saved without `webhookUrl`
 (or with `null`) keeps the stored URL, `""` removes it, and answers carry `hasWebhook` and
 `webhookOrigin` instead.
+
 Delivery failures are counted and the last error is shown on the Rules tab. Acknowledgements and
 restart bookkeeping are not sent to webhooks.
 

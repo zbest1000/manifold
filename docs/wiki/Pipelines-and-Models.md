@@ -1,7 +1,7 @@
-# 🔀 Pipelines and models
+# Pipelines and models
 
-> **Goal:** turn a messy raw namespace into a clean, contextualized UNS —
-> without guessing what a route will do before you switch it on.
+> **Goal:** turn a raw namespace into a contextualized UNS, and see what a
+> route will do before you switch it on.
 
 ## Anatomy of a route
 
@@ -17,9 +17,9 @@ flowchart LR
     T4 --> OUT[publish or historian]
 ```
 
-> 💡 **Always preview first.** Every route has a dry-run: Manifold resolves
-> the filter against the topics actually observed on the broker and shows the
-> exact in→out topic and payload mapping — nothing is published.
+> **Preview first.** Every route has a dry run: Manifold resolves the filter
+> against the topics observed on the broker and shows the exact in→out topic
+> and payload mapping. Nothing is published.
 
 ## The Pipelines page
 
@@ -32,9 +32,28 @@ read-only behaviour for viewer sessions.
 
 **Routes.** One row per route: its name, `source filter -> N transforms -> target`, **State**
 (*Running*, *Paused*, *Failing* when it has errors, *Loop blocked* when a loop guard fired, *Historian
-rejecting* when its historian refuses everything, *Broken reference*),
-and the counters **In** (matched the source filter), **Routed** (handed on), **Delivered** (accepted by the target: the publish succeeded, or the historian stored it), **Pending** (queued or spilled to disk), **Rejected** (dead-lettered or unrepresentable), **Blocked** (stopped by the loop guard) and **Errors**; each column header explains itself on hover. For a route into a historian, **Routed** means *admitted to the outbox*, which is not the same as stored, so a historian that refuses everything is visible as Rejected (and in **Needs attention** on the Overview). The same numbers are on `/metrics` (`manifold_pipeline_messages_total{result=routed|delivered|rejected}`, `manifold_pipeline_pending_points`, `manifold_outbox_pending_points`) and per historian on the Historians tab. Per row: a **Pause route** /
-**Resume route** button, **Edit route** and **Delete route**. Pausing keeps the route and stops it.
+rejecting* when its historian refuses everything, *Broken reference*) and these counters. Each
+column header explains itself on hover.
+
+| Counter | Meaning |
+|---|---|
+| **In** | matched the source filter |
+| **Routed** | handed on |
+| **Delivered** | accepted by the target: the publish succeeded, or the historian stored it |
+| **Pending** | queued or spilled to disk |
+| **Rejected** | dead-lettered or unrepresentable |
+| **Blocked** | stopped by the loop guard |
+| **Errors** | errors on the route |
+
+For a route into a historian, **Routed** means *admitted to the outbox*, which is not the same as
+stored, so a historian that refuses everything is visible as Rejected (and in **Needs attention**
+on the Overview). The same numbers are on `/metrics`
+(`manifold_pipeline_messages_total{result=routed|delivered|rejected}`,
+`manifold_pipeline_pending_points`, `manifold_outbox_pending_points`) and per historian on the
+Historians tab.
+
+Per row: a **Pause route** / **Resume route** button, **Edit route** and **Delete route**. Pausing
+keeps the route and stops it.
 
 **The route editor** (a dialog; **New route** or **Edit route**) reads top to bottom as the
 route does:
@@ -62,16 +81,16 @@ route does:
 
 | Transform | Effect | Example |
 |---|---|---|
-| `repath` | Rewrite the topic with segment templates | `uns/{2}/{4-}` — `{n}` = source segment n, `{n-}` = n..end, `{topic}` = whole topic |
+| `repath` | Rewrite the topic with segment templates | `uns/{2}/{4-}`: `{n}` = source segment n, `{n-}` = n..end, `{topic}` = whole topic |
 | `pick` | Keep only listed payload fields | `["temp","rpm"]` |
 | `rename` | Rename payload fields | `{"tmp":"temperature"}` |
 | `set` | Merge fixed values into the payload | `{"site":"dallas"}` |
 | `scale` | `value * mul + add` on the payload or one field | °F → °C: `mul 0.5556, add -17.78` |
 | `numeric` | Coerce to number; **drops** non-numeric messages | filter semantics |
 | `sparkplugFlatten` | Decoded Sparkplug metrics → `{ name: value }`; `is_null` metrics become explicit `null` | |
-| `envelope` | Wrap as TVQ `{ v, t, q }` — value, source timestamp, quality | consumers can tell "zero" from "dead" |
+| `envelope` | Wrap as TVQ `{ v, t, q }`: value, source timestamp, quality | consumers can tell "zero" from "dead" |
 
-## Loop protection — why you can't blow up your broker
+## Loop protection
 
 Re-pathing makes accidental feedback loops easy (route output matching
 another route's input, possibly across brokers). Manifold blocks them twice:
@@ -88,7 +107,7 @@ flowchart LR
 The hop counter catches indirect A→B→A cycles that no static check can see
 through templates. Blocked counts appear in the route's **Blocked** column (and the state turns to *Loop blocked*).
 
-## Models — many topics, one object
+## Models: many topics, one object
 
 A model merges attributes plucked from many raw topics (even across brokers)
 into **one object at a clean UNS path**:
@@ -102,8 +121,8 @@ flowchart LR
 ```
 
 Models have their own tab (**New model**: **Name**, **Target broker**, the source topics and fields, and when to publish). Publish on change (debounced) or on an interval. In envelope mode each
-attribute carries `{v, t, q}` with staleness-derived quality — good 192,
-uncertain 64, bad 0 — so a stale sensor is visible in the data itself.
+attribute carries `{v, t, q}` with a quality derived from staleness (good 192,
+uncertain 64, bad 0), so a stale sensor is visible in the data itself.
 
 ## Delivering to a historian
 
@@ -124,9 +143,9 @@ recording, or a mapping) still writes to cannot be deleted: the **Historians** t
   **Topic**, then infer and lock); **Recent violations** lists drift. A contract's topic is tied to its inferred schema:
   changing the topic discards the inference, so a stale schema can never be locked under another topic.
 
-## Codecs — payloads that are not JSON
+## Codecs: payloads that are not JSON
 
-Devices often publish CBOR, MessagePack, SenML or Protobuf instead of JSON. Without help those show as an unreadable
+Devices often publish CBOR, MessagePack, SenML or Protobuf instead of JSON. Undecoded, those show as a
 base64 blob and nothing downstream can use them. A **codec** decodes the payload when it arrives, before anything else
 sees it, so topics, the UNS, Trends, mappings, routes, recordings and alerts all get the values.
 
@@ -150,9 +169,9 @@ decodes a pasted payload with the unsaved settings. When several filters match a
 topic before `+`, `+` before `#`, then the longer filter). Bindings are stored like other configuration (with a revision
 for conflict checks), travel in the config export and can be edited by admins only.
 
-**Auto-detection.** A payload without a binding that is not valid UTF-8 (what used to show as binary) is tried as CBOR
-and as MessagePack. It is kept only when the bytes decode completely, as one map or array, under exactly one of the two
-formats; text, JSON and anything ambiguous are left exactly as before. Protobuf and Avro are never guessed: they need a
+**Auto-detection.** A payload without a binding that is not valid UTF-8 (it would otherwise show as binary) is tried as
+CBOR and as MessagePack. It is kept only when the bytes decode completely, as one map or array, under exactly one of the
+two formats; text, JSON and anything ambiguous are left unchanged. Protobuf and Avro are never guessed: they need a
 schema. Set `MANIFOLD_CODEC_AUTODETECT=0` to turn auto-detection off everywhere, or bind a filter to **Raw**. Sparkplug
 topics keep their own decoder and never use codecs.
 

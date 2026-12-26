@@ -37,7 +37,7 @@ Manifold is a self-hosted web application that reads live data from your plant's
   <img src="docs/wiki/images/mapping-editor.png" alt="The mapping editor: tag table with the per-tag details panel open and the server's preview on the right" width="420">
 </p>
 
-<sub>Screenshots are from the real application running against simulated devices and a simulated plant (demo data, not a customer site).</sub>
+<sub>The screenshots show the application running against simulated devices and a simulated plant (demo data, not a customer site).</sub>
 
 <!-- site:screenshots:end -->
 
@@ -108,7 +108,7 @@ The full set of diagrams (processes, the path of one value from a PLC register t
 
 <!-- site:quick-start:start -->
 
-**First time, or not at home in a terminal?** Follow the **[Install guide](docs/wiki/Install-Guide.md)**: step by step, with pictures, from "which file do I download" to "it starts by itself after a reboot", for Linux, Windows, macOS and Docker. The commands below are the short version.
+If this is your first install, or you are not used to a terminal, follow the **[Install guide](docs/wiki/Install-Guide.md)**. It goes step by step, with pictures, from choosing the download to starting by itself after a reboot, for Linux, Windows, macOS and Docker. The commands below are the short version.
 
 ### Docker
 
@@ -134,7 +134,7 @@ tar -xzf manifold-1.2.0.tar.gz && cd manifold-1.2.0
 sudo ./service/linux/install.sh    # installs, starts at boot, prints the address and the access token
 ```
 
-`INSTALL.txt` in the archive has the steps for Windows, macOS and Docker; the [Install guide](docs/wiki/Install-Guide.md) walks through each of them. Details, upgrades, backups and what happens on a crash or a power cut: [Operations: running as a service](docs/wiki/Operations.md#running-as-a-service).
+`INSTALL.txt` in the archive has the steps for Windows, macOS and Docker, and the [Install guide](docs/wiki/Install-Guide.md) walks through each of them. Upgrades, backups and what happens on a crash or a power cut are in [Operations: running as a service](docs/wiki/Operations.md#running-as-a-service).
 
 ### From source
 
@@ -242,7 +242,11 @@ Manifold is configured in the UI and stored in `<data dir>/profiles.json` (mode 
 | `MANIFOLD_ENV_FILE` | `<release folder>/manifold.env` | Read by `bin/manifold` / `bin\manifold.cmd` only: the settings file to load (`KEY=VALUE` lines; the environment wins) |
 | `MANIFOLD_NODE` | `node` on the `PATH` | Read by `bin/manifold` / `bin\manifold.cmd` only: the Node.js program to run |
 
-The two tables list every `MANIFOLD_*`, `PORT` and `CLIENT_URL` variable that `grep -rn "process.env" server/` finds outside tests (checked November 2026). Test-only variables: `INTEGRATION`, `INTEGRATION_EMQX_HOST`/`_PORT`/`_WS_PORT`, `INTEGRATION_INFLUX_URL`/`_TOKEN`/`_ORG`/`_BUCKET`, `INTEGRATION_TSDB_HOST`/`_PORT` and `INTEGRATION_TIMEBASE_URL` select the real-service integration test; `MANIFOLD_OPCUA_TEST_CERT_CACHE` caches the OPC UA test server's certificates; `MANIFOLD_KILL_ITERATIONS`, `MANIFOLD_KILL_SEED` and `MANIFOLD_KILL_VERBOSE` tune the kill test (`server/test/crash-recovery.test.js`); the Playwright suite uses `E2E_PORT` and `PW_CHROMIUM_PATH`. The MCP server reads `MANIFOLD_API_URL` and `MANIFOLD_AUTH_TOKEN`; the simulator tool reads `SIM_HOST`, `SIM_MODBUS_PORT`, `SIM_S7_PORT` and `SIM_EIP_PORT` (see [DOCKER.md](DOCKER.md#simulated-devices)).
+The two tables list every `MANIFOLD_*`, `PORT` and `CLIENT_URL` variable that `grep -rn "process.env" server/` finds outside tests. Variables read elsewhere:
+
+- **Tests.** `INTEGRATION`, `INTEGRATION_EMQX_HOST`/`_PORT`/`_WS_PORT`, `INTEGRATION_INFLUX_URL`/`_TOKEN`/`_ORG`/`_BUCKET`, `INTEGRATION_TSDB_HOST`/`_PORT` and `INTEGRATION_TIMEBASE_URL` select the real-service integration test. `MANIFOLD_OPCUA_TEST_CERT_CACHE` caches the OPC UA test server's certificates. `MANIFOLD_KILL_ITERATIONS`, `MANIFOLD_KILL_SEED` and `MANIFOLD_KILL_VERBOSE` tune the kill test (`server/test/crash-recovery.test.js`). The Playwright suite uses `E2E_PORT` and `PW_CHROMIUM_PATH`.
+- **MCP server.** `MANIFOLD_API_URL` and `MANIFOLD_AUTH_TOKEN`.
+- **Simulator tool.** `SIM_HOST`, `SIM_MODBUS_PORT`, `SIM_S7_PORT` and `SIM_EIP_PORT` (see [DOCKER.md](DOCKER.md#simulated-devices)).
 
 </details>
 
@@ -274,13 +278,13 @@ Tools that change state say so in their descriptions, and every call is audited 
 
 ## Project status
 
-This is the first public release. What has and has not been proven:
+What has and has not been proven:
 
 - **Proven in CI:** MQTT intake and MQTT 5 against a real EMQX broker; writes and Trends read-back against real InfluxDB, TimescaleDB and Timebase containers; OPC UA (including Sign and SignAndEncrypt) against a real node-opcua server; the UI in both themes with automated accessibility checks.
 - **Not proven on real hardware:** no device driver and no IoT convention has been run against a real device. Every driver except Modbus TCP is marked *Experimental* in the UI. If you have a PLC, the checklist is [Verifying on real hardware](docs/wiki/Verifying-on-Real-Hardware.md).
-- **Not confirmed:** some Timebase REST behaviour (ordering of old samples, Bad samples without a value, quality codes); the public test-broker presets in the connect form were written from memory; WebGL and 3D views were only run on a software renderer.
+- **Not confirmed:** some Timebase REST behaviour (ordering of old samples, Bad samples without a value, quality codes); the host names and ports of the public test-broker presets in the connect form; WebGL and 3D views on a real GPU (they were only run on a software renderer).
 
-Open issues and accepted limits are listed in [docs/KNOWN-ISSUES.md](docs/KNOWN-ISSUES.md); release steps and verification status are in [docs/RELEASING.md](docs/RELEASING.md).
+The full list of what is unverified, with open issues and accepted limits, is in [docs/KNOWN-ISSUES.md](docs/KNOWN-ISSUES.md). Release steps and what CI proves are in [docs/RELEASING.md](docs/RELEASING.md).
 
 ## Development and testing
 
@@ -291,9 +295,9 @@ cd client && npm test                          # Vitest over the client's logic 
 cd client && npm run build && npm run e2e      # Playwright against the built client and a real backend
 ```
 
-CI also runs an integration job against real EMQX, InfluxDB, TimescaleDB and Timebase containers. The screenshots in `docs/wiki/images/` are generated by `cd client && npm run build && npm run docs:shots`, which starts a simulated plant and captures every page; see [How the screenshots are made](docs/wiki/User-Interface.md#how-the-screenshots-are-made). Code layout and the test strategy: [ARCHITECTURE.md](ARCHITECTURE.md#repository-layout).
+CI also runs an integration job against real EMQX, InfluxDB, TimescaleDB and Timebase containers. The screenshots in `docs/wiki/images/` are generated by `cd client && npm run build && npm run docs:shots`, which starts a simulated plant and captures every page; see [How the screenshots are made](docs/wiki/User-Interface.md#how-the-screenshots-are-made). The code layout and the test strategy are in [ARCHITECTURE.md](ARCHITECTURE.md#repository-layout).
 
-The [website](https://zbest1000.github.io/manifold/) is generated from this repository by `site/` (landing page from the marked `<!-- site:... -->` sections of this README, `package.json`, the newest release notes and `mcp/index.js`; docs from `docs/wiki/` and the documents next to this file) and published by `.github/workflows/pages.yml` on every change to `main`:
+The [website](https://zbest1000.github.io/manifold/) is generated from this repository by `site/` and published by `.github/workflows/pages.yml` on every change to `main`. The landing page comes from the marked `<!-- site:... -->` sections of this README, `package.json`, the newest release notes and `mcp/index.js`. The docs come from `docs/wiki/` and the documents next to this file.
 
 ```bash
 npm run site:install && npm run site:build   # site/dist; fails on broken links, missing markers or images, bad diagrams

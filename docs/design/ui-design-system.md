@@ -149,7 +149,7 @@ Weights: 400 body, 500 labels, headings and values, 600 page title only. Never b
 * **Radii:** controls and chips 4px (`rounded`, `rounded-md`), panels and dialogs 6px (`rounded-lg`), dots and switches `rounded-full`. Larger radii (`rounded-xl` and up) do not exist in the theme.
 * **Borders:** 1px. Use `border-line` for structure, `border-line-strong` for control outlines and overlays.
 * **Depth:** surface steps only. `shadow-overlay` (a 1px outline plus a soft drop) is for menus, dialogs, drawers, tooltips and toasts. No other shadow utility exists, coloured shadow utilities are disabled and there is no blur.
-* **Motion:** 120 to 180ms with `cubic-bezier(0.2,0,0,1)`. It applies only to colour on hover and state change, the dialog entrance (4px rise and fade), drawer slide (24px and fade), switch knob, tab underline and meter fill. Never animate decoration. `prefers-reduced-motion` reduces all of it to an instant change. Spinners are allowed. The ping halo is removed.
+* **Motion:** 120 to 180ms with `cubic-bezier(0.2,0,0,1)`. It applies only to colour on hover and state change, the dialog entrance (4px rise and fade), drawer slide (24px and fade), switch knob, tab underline and meter fill. Never animate decoration. `prefers-reduced-motion` reduces all of it to an instant change. Spinners are allowed. There is no ping halo.
 
 ## 7. Components
 
@@ -256,7 +256,7 @@ Do put the primary action last (right) in a header or footer. Don't place two pr
 * State is never colour-only: dots are always paired with a word.
 * Dialogs and drawers trap focus, close on Esc and restore focus. The mobile nav is a drawer whose first focus is "Close navigation menu".
 * Contrast: AA for all text in both themes (section 3.4). `prefers-contrast: more` and `prefers-reduced-motion` are honoured.
-* Accessible names and roles that tests and users rely on were kept (headings, "Open navigation menu", row headers, region names).
+* Keep the accessible names and roles that tests and users rely on (headings, "Open navigation menu", row headers, region names).
 
 ## 11. Candidates to promote to `components/ui`
 
