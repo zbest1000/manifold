@@ -141,14 +141,11 @@ const VIEWER_POSTS = new Set([
   'POST /api/i3x/related',
   'POST /api/i3x/value',
   'POST /api/i3x/history',
-  'POST /api/cesmii/history',
-  // Exports read settings and the topic store and write nothing; only bundle/import changes settings.
-  'POST /api/exports/preview',
-  'POST /api/exports/download',
-  'POST /api/exports/bundle/inspect'
+  'POST /api/cesmii/history'
 ]);
 // GETs a viewer may not read.
-const ADMIN_ONLY_GETS = new Set(['GET /api/audit']);
+// Exports are admin only for every method (ADMIN_ONLY_PATHS in authConfig.js).
+const ADMIN_ONLY_GETS = new Set(['GET /api/audit', 'GET /api/exports']);
 
 test('role table: unauthenticated is 401 everywhere; viewers are 403 on every state-changing route', async () => {
   const rows = routeTable();

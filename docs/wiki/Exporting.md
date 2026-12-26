@@ -25,7 +25,8 @@ connection. Only the bundle import changes settings.
    item and what was not, and the warnings.
 5. Click **Download ZIP**.
 
-A viewer session can export. The same is available over REST (`GET /api/exports`,
+Exporting needs an administrator session: a viewer session gets `403` from every `/api/exports`
+route and sees the buttons disabled. The same is available over REST (`GET /api/exports`,
 `POST /api/exports/preview`, `POST /api/exports/download`) and, for listing and preview, as the MCP
 tools `exports_list` and `export_preview`.
 

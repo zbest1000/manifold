@@ -1558,10 +1558,10 @@ and the POSTs marked *viewer*. Regenerate this table with
 | `GET` | `/api/system/discovery/results` | Candidates found by the last scan |
 | `GET` | `/api/system/config/export` | Config as code (secrets stripped; devices and profiles included) |
 | `POST` | `/api/system/config/import` | Import a config, validated whole before it is applied (merge by id) |
-| `GET` | `/api/exports` | Mappings, routes and models that can be exported, artifact kinds and broker targets |
-| `POST` | `/api/exports/preview` | File list, coverage per broker target and warnings of an export, without the archive (*viewer*) |
-| `POST` | `/api/exports/download` | The export as one ZIP: spec pack, Manifold bundle, broker rule configs, test vectors (*viewer*) |
-| `POST` | `/api/exports/bundle/inspect` | What a Manifold bundle holds and which connections it needs on this instance (*viewer*) |
+| `GET` | `/api/exports` | Mappings, routes and models that can be exported, artifact kinds and broker targets. Every `/api/exports` route is admin only |
+| `POST` | `/api/exports/preview` | File list, coverage per broker target and warnings of an export, without the archive |
+| `POST` | `/api/exports/download` | The export as one ZIP: spec pack, Manifold bundle, broker rule configs, test vectors |
+| `POST` | `/api/exports/bundle/inspect` | What a Manifold bundle holds and which connections it needs on this instance |
 | `POST` | `/api/exports/bundle/import` | Import a bundle with every dependency mapped; all or nothing, items stored switched off |
 | `GET` | `/api/mqtt/brokers` | List broker connections (with `posture` summary, `canaryState` and `intake`) |
 | `GET` | `/api/mqtt/presets` | Public test-broker presets for the connect form |

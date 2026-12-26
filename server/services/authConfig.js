@@ -73,9 +73,14 @@ const VIEWER_READ_ONLY_POSTS = [
   /^\/contracts\/infer$/, // schema inference from an observed payload
   /^\/codecs\/test$/, // payload codec test decode (nothing stored or counted)
   /^\/i3x\/(related|value|history)$/, // i3X reads
-  /^\/cesmii\/history$/, // SMIP time-series read (a GraphQL query; changes nothing)
-  /^\/exports\/(preview|download|bundle\/inspect)$/ // export artifacts and bundle inspection (read only; bundle/import is not listed)
+  /^\/cesmii\/history$/ // SMIP time-series read (a GraphQL query; changes nothing)
 ];
+
+/**
+ * Paths (relative to /api) that are admin only for every method, reads included. An export
+ * gathers settings and captured plant values into one file, so a viewer may not make one.
+ */
+const ADMIN_ONLY_PATHS = [/^\/exports(\/|$)/i]; // Express matches paths without regard to case
 
 function isViewerAllowedPost(method, apiPath) {
   if (method !== 'POST') return false;
@@ -87,8 +92,10 @@ function isViewerAllowedPost(method, apiPath) {
 function roleAllows(role, method, apiPath) {
   if (role === 'admin') return true;
   if (role !== 'viewer') return false; // unknown role: fail closed
+  const p = String(apiPath || '').split('?')[0];
+  if (ADMIN_ONLY_PATHS.some((re) => re.test(p))) return false;
   if (['GET', 'HEAD', 'OPTIONS'].includes(method)) return true;
   return isViewerAllowedPost(method, apiPath);
 }
 
-module.exports = { parseNamedTokens, roleAllows, isViewerAllowedPost, VIEWER_READ_ONLY_POSTS, ROLES };
+module.exports = { parseNamedTokens, roleAllows, isViewerAllowedPost, VIEWER_READ_ONLY_POSTS, ADMIN_ONLY_PATHS, ROLES };

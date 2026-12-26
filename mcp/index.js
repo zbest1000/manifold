@@ -143,7 +143,7 @@ server.tool(
 
 server.tool(
   'exports_list',
-  'What can be exported as artifacts for building the same thing in another system: mappings, pipeline routes and models (id, name, enabled, summary), the artifact kinds (spec pack, Manifold bundle, broker rule configs) and the broker targets with how each was verified. Read-only.',
+  'What can be exported as artifacts for building the same thing in another system: mappings, pipeline routes and models (id, name, enabled, summary), the artifact kinds (spec pack, Manifold bundle, broker rule configs) and the broker targets with how each was verified. Read-only. Needs an admin token; a viewer token gets 403.',
   {},
   async () => {
     try {
@@ -156,7 +156,7 @@ server.tool(
 
 server.tool(
   'export_preview',
-  'Preview an export without building the archive: the files it would hold, per broker target which steps of each item were translated and which were not and why, the connections the items depend on, and warnings. Read-only; changes no setting and publishes nothing. The archive itself is downloaded in the UI or with POST /api/exports/download.',
+  'Preview an export without building the archive: the files it would hold, per broker target which steps of each item were translated and which were not and why, the connections the items depend on, and warnings. Read-only; changes no setting and publishes nothing. The archive itself is downloaded in the UI or with POST /api/exports/download. Needs an admin token; a viewer token gets 403.',
   {
     selection: z
       .object({ mappings: z.array(z.string()).optional(), pipelines: z.array(z.string()).optional(), models: z.array(z.string()).optional() })

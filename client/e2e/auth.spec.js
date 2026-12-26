@@ -63,6 +63,11 @@ test('a viewer cannot change anything and is told why on every page', async ({ p
   await page.goto(`${be.url}/pipelines`);
   await expect(page.getByRole('status').filter({ hasText: 'Read-only session' }).first()).toBeVisible();
   await expect(page.getByRole('button', { name: /Create the first route|New route/ })).toBeDisabled();
+  // Exporting is admin only: the page buttons are disabled and say why.
+  const exportButton = page.getByRole('button', { name: 'Export', exact: true }).first();
+  await expect(exportButton).toBeDisabled();
+  await expect(exportButton).toHaveAttribute('title', /administrator session/);
+  await expect(page.getByRole('button', { name: 'Import bundle' }).first()).toBeDisabled();
   await page.getByRole('tab', { name: 'Models' }).click();
   await expect(page.getByRole('button', { name: /Create the first model|New model/ })).toBeDisabled();
   await page.getByRole('tab', { name: 'Historians' }).click();
@@ -95,6 +100,10 @@ test('a viewer cannot change anything and is told why on every page', async ({ p
   // and the server really says no (the UI is a courtesy, not the guard)
   const res = await request.post(`${be.url}/api/devices`, { headers: { Authorization: `Bearer ${be.viewer}` }, data: { name: 'x', protocol: 'modbus-tcp', host: '127.0.0.1' } });
   expect(res.status()).toBe(403);
+  const list = await request.get(`${be.url}/api/exports`, { headers: { Authorization: `Bearer ${be.viewer}` } });
+  expect(list.status()).toBe(403);
+  const download = await request.post(`${be.url}/api/exports/download`, { headers: { Authorization: `Bearer ${be.viewer}` }, data: { selection: { pipelines: ['x'] } } });
+  expect(download.status()).toBe(403);
 });
 
 test('Settings > Session: sign out returns to the unlock screen so a viewer can switch to the admin token', async ({ page }) => {
