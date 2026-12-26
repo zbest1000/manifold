@@ -1,6 +1,6 @@
 {
   "name": "manifold",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Self-hosted explorer for live plant data from MQTT brokers, OPC UA servers and devices, with an MCP server",
   "scripts": {
     "dev": "concurrently -n server,client -c cyan,magenta \"npm run server:dev\" \"npm run client:dev\"",

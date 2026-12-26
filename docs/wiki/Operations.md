@@ -577,19 +577,19 @@ set in the environment wins. `manifold.env.example` lists every common setting. 
 program when `node` on the PATH is not the right one (the service installers set it).
 
 ```bash
-bin/manifold --version             # manifold 1.2.0
+bin/manifold --version             # manifold 1.3.0
 bin/manifold --check               # Node.js, data directory, lock, profiles.json, port, UI; starts nothing
 bin/manifold --print-token-help    # how to create and set the access token
 ```
 
 `--check` exits 0 when everything passed and 1 otherwise, and prints what would start, for example
-`Would start: Manifold 1.2.0 on 0.0.0.0:5000, data directory /var/lib/manifold, token required.`
+`Would start: Manifold 1.3.0 on 0.0.0.0:5000, data directory /var/lib/manifold, token required.`
 
 ### Linux (systemd)
 
 ```bash
-tar -xzf manifold-1.2.0.tar.gz
-cd manifold-1.2.0
+tar -xzf manifold-1.3.0.tar.gz
+cd manifold-1.3.0
 sudo ./service/linux/install.sh
 ```
 
@@ -638,7 +638,7 @@ suggestion to size per plant. Listening on a port below 1024 is not possible wit
 ### Docker
 
 ```bash
-cd manifold-1.2.0/service/docker      # or copy compose.yml and .env.example anywhere
+cd manifold-1.3.0/service/docker      # or copy compose.yml and .env.example anywhere
 cp .env.example .env                  # then set MANIFOLD_AUTH_TOKEN= in .env (openssl rand -hex 32)
 docker compose up -d
 docker compose ps                     # "healthy" once /ready answers
@@ -646,7 +646,7 @@ docker compose ps                     # "healthy" once /ready answers
 
 `compose.yml`:
 
-- pins the image to the release (`ghcr.io/zbest1000/manifold:1.2.0`). To upgrade, change the tag and
+- pins the image to the release (`ghcr.io/zbest1000/manifold:1.3.0`). To upgrade, change the tag and
   run `docker compose up -d`;
 - restarts with `unless-stopped` and runs with `init: true`;
 - reads the token from `.env` and **refuses to start without one**;
@@ -684,7 +684,7 @@ ways remain:
 3. Plain `sc.exe` with `node.exe`: does not work (above).
 
 ```text
-# PowerShell, "Run as administrator", in the unzipped manifold-1.2.0 folder
+# PowerShell, "Run as administrator", in the unzipped manifold-1.3.0 folder
 Set-ExecutionPolicy -Scope Process Bypass
 .\service\windows\install.ps1
 ```
@@ -704,8 +704,8 @@ it again from a newer folder upgrades. **Not tested on Windows.**
 ### macOS (launchd)
 
 ```bash
-tar -xzf manifold-1.2.0.tar.gz
-cd manifold-1.2.0
+tar -xzf manifold-1.3.0.tar.gz
+cd manifold-1.3.0
 sudo ./service/macos/install.sh
 ```
 
@@ -904,7 +904,7 @@ port reaches nothing (`service/docker/compose.yml` sets both, see [Docker](#dock
 docker run -p 5000:5000 \
   -v manifold-data:/data \
   -e MANIFOLD_AUTH_TOKEN=$(openssl rand -hex 24) \
-  ghcr.io/zbest1000/manifold:1.2.0
+  ghcr.io/zbest1000/manifold:1.3.0
 ```
 
 The image sets `MANIFOLD_DATA_DIR=/data`. Mount a volume there, or your

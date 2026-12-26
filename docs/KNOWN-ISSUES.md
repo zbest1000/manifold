@@ -1,6 +1,6 @@
 # Known issues
 
-What is still open in Manifold 1.2.0 and on `main`. Exports are on `main` and not in 1.2.0. Fixed defects are in the
+What is still open in Manifold 1.3.0. Fixed defects are in the
 [CHANGELOG](../CHANGELOG.md); how to report a security problem is in [SECURITY.md](../SECURITY.md).
 
 ## Not verified

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-26
+
+Release notes: [docs/releases/v1.3.0.md](docs/releases/v1.3.0.md).
+
 ### Added
 
 - **Exports.** A mapping, pipeline route or model can be exported as a ZIP for building the same thing in another
@@ -117,6 +121,7 @@ contains. The release notes are in
   value, quality codes).
 - The full list is in [Known issues](docs/KNOWN-ISSUES.md).
 
-[Unreleased]: https://github.com/zbest1000/manifold/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/zbest1000/manifold/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/zbest1000/manifold/releases/tag/v1.3.0
 [1.2.0]: https://github.com/zbest1000/manifold/releases/tag/v1.2.0
 [1.1.0]: https://github.com/zbest1000/manifold/releases/tag/v1.1.0

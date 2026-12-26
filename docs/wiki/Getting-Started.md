@@ -48,7 +48,7 @@ Manifold alone, without the demo services. The image is published to GHCR with e
 ```bash
 docker run -p 5000:5000 -v manifold-data:/data \
   -e MANIFOLD_AUTH_TOKEN=$(openssl rand -hex 24) \
-  ghcr.io/zbest1000/manifold:1.2.0
+  ghcr.io/zbest1000/manifold:1.3.0
 # open http://localhost:5000 and enter the token
 ```
 
