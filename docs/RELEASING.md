@@ -17,7 +17,7 @@
 - **From the browser:** GitHub → Actions → *Release* → *Run workflow* (branch `main`) →
   *Run workflow*. It releases the version in `package.json` as `v<version>` and creates the tag
   itself. It refuses to run if that tag already exists or if it is started from another branch.
-  `v1.1.0` was released this way.
+  `v1.1.0` and `v1.2.0` were released this way.
 - **With a tag,** from a checkout of `main`. This route has not been used yet.
 
   ```bash
@@ -142,7 +142,7 @@ against real EMQX, InfluxDB, TimescaleDB and Timebase (`timebase/historian:1.3.4
 Specific to releases:
 
 - **The published image and archives on a real machine.** The release workflow ran end to end for
-  `v1.1.0`: the image was pushed to GHCR, the archives were built, verified and attached, and the
+  `v1.1.0` and `v1.2.0`: the image was pushed to GHCR, the archives were built, verified and attached, and the
   downloaded archives match `SHA256SUMS`. Nobody has yet run the published image or installed from
   the published archives on a real machine.
 - **Starting a release by pushing a tag** (see [Cutting a release](#cutting-a-release)).

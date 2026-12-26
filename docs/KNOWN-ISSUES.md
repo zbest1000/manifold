@@ -1,6 +1,6 @@
 # Known issues
 
-What is still open in Manifold 1.2.0. Fixed defects are in the
+What is still open in Manifold 1.2.0 and on `main`. Exports are on `main` and not in 1.2.0. Fixed defects are in the
 [CHANGELOG](../CHANGELOG.md); how to report a security problem is in [SECURITY.md](../SECURITY.md).
 
 ## Not verified
@@ -18,7 +18,7 @@ What is still open in Manifold 1.2.0. Fixed defects are in the
 - **The public test-broker presets** on the broker form (EMQX, HiveMQ, Mosquitto): their host names
   and ports have not been checked against the operators' current documentation.
 - **Nobody has installed the published image or archives on a real machine.** The release workflow
-  ran end to end for `v1.1.0`: the image is on GHCR and the archives match `SHA256SUMS`
+  ran end to end for `v1.1.0` and `v1.2.0`: the image is on GHCR and the archives match `SHA256SUMS`
   ([RELEASING](RELEASING.md)).
 - **The service installers have not been run on their target systems.**
   - Windows: `service/windows/` has never been run on Windows, and the PowerShell scripts have not
