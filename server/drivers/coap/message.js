@@ -95,7 +95,6 @@ function codeLabel(code) {
 }
 
 const codeClass = (code) => code >> 5;
-const isResponseCode = (code) => code >= 0x40;
 
 // ---- unsigned integer options -------------------------------------------------
 
@@ -320,7 +319,6 @@ module.exports = {
   codeString,
   codeLabel,
   codeClass,
-  isResponseCode,
   encodeUint,
   decodeUint,
   encode,

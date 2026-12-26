@@ -12,9 +12,8 @@ function manualChunks(id) {
   if (/node_modules\/three\//.test(id)) return 'vendor-three';
   if (/node_modules\/uplot\//.test(id)) return 'vendor-charts';
   if (/node_modules\/(d3-[a-z-]+|internmap|delaunator|robust-predicates)\//.test(id)) return 'vendor-d3';
-  if (/node_modules\/(framer-motion|motion-dom|motion-utils)\//.test(id)) return 'vendor-motion';
   if (/node_modules\/(socket\.io-client|engine\.io-client|socket\.io-parser|engine\.io-parser|@socket\.io)\//.test(id)) return 'vendor-socket';
-  if (/node_modules\/(zustand|clsx|react-hot-toast|goober|date-fns)\//.test(id)) return 'vendor-misc';
+  if (/node_modules\/(zustand|clsx|react-hot-toast|goober)\//.test(id)) return 'vendor-misc';
   return undefined;
 }
 

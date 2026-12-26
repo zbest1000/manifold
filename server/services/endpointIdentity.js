@@ -46,8 +46,6 @@ function urlIdentity(raw) {
   return hostIdentity(u.protocol.replace(/:$/, ''), u.hostname, u.port || undefined);
 }
 
-const sameUrlEndpoint = (a, b) => urlIdentity(a) === urlIdentity(b);
-
 const LABELS = {
   password: 'password',
   token: 'token',
@@ -113,7 +111,6 @@ module.exports = {
   DEFAULT_PORTS,
   hostIdentity,
   urlIdentity,
-  sameUrlEndpoint,
   secretRequiredMessage,
   secretRequiredBody,
   SecretRequiredError,

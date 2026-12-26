@@ -206,11 +206,7 @@ export function recordingBody(form, brokers) {
 
 export const recordingStatusLabel = (rec) => (rec.status.full ? 'full' : rec.enabled ? 'recording' : 'paused');
 
-export const formatKb = (bytes) => `${(bytes / 1024).toFixed(1)} KB`;
-
-/* ------------------------------------------------------------------ */
-/* Presentation helpers (added with the design-system rebuild)         */
-/* ------------------------------------------------------------------ */
+// Presentation helpers
 
 /** Plain-language name and one-line explanation for each transform type. */
 export const TRANSFORM_META = {

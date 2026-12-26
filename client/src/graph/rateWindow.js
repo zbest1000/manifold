@@ -1,12 +1,11 @@
 /**
  * Sliding-window rate over a monotonically increasing counter.
  *
- * Why this exists: the UNS badge used to count message-bus events in 1-second
- * buckets and reset to zero each tick. The server coalesces traffic (one
- * forwarded message per topic per flush, and it samples beyond a cap), so a
- * bucket that fell between flushes read 0/s while data was flowing. The honest
- * signal is the server's own `messagesReceived` counter: rate = delta over a
- * window of several samples.
+ * Counting message-bus events in 1-second buckets is wrong for the UNS badge:
+ * the server coalesces traffic (one forwarded message per topic per flush, and
+ * it samples beyond a cap), so a bucket that falls between flushes reads 0/s
+ * while data is flowing. The honest signal is the server's own
+ * `messagesReceived` counter: rate = delta over a window of several samples.
  */
 
 export function createRateWindow(windowMs = 10_000) {

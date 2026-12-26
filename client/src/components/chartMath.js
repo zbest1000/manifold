@@ -181,7 +181,7 @@ export function describeValue(v, { unit = '', state = null, fmt = String } = {})
 // Pad the y-scale so a trace has breathing room instead of jamming edge-to-edge;
 // a constant series (min===max) gets a symmetric band so it reads as a flat line.
 // Never pads across zero: an all-positive series (a counter, an energy meter)
-// used to get a negative axis (-500 under data that starts at 1000).
+// must not get a negative axis (-500 under data that starts at 1000).
 export function paddedRange(min, max) {
   if (!Number.isFinite(min) || !Number.isFinite(max)) return [0, 1];
   if (min === max) {

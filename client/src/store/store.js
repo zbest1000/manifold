@@ -8,7 +8,6 @@ import { DEFAULT_STYLE, DEFAULT_LAYOUT } from '@/graph/graphStyles';
 const MAX_LIVE_MESSAGES = 300;
 const TICK_MS = 300; // how often high-frequency data changes surface to React (~3Hz)
 
-// -----------------------------------------------------------------------------
 // High-frequency message data lives OUTSIDE React state. At thousands of
 // messages/sec, updating reactive state per message would re-render the whole UI
 // on every message and drop the graph to single-digit FPS. Instead we keep the
@@ -16,7 +15,6 @@ const TICK_MS = 300; // how often high-frequency data changes surface to React (
 // render), drive the flow animation through the activity bus, and only bump a
 // low-frequency `dataTick` / per-broker `topicVersion` so views refresh at ~3Hz
 // and structure changes rebuild the graph immediately.
-// -----------------------------------------------------------------------------
 const liveBuffers = new Map(); // brokerId -> msg[] (newest first)
 const topicIndex = new Map(); // brokerId -> Map(topic -> { topic, messageCount, lastActivity, type, payload })
 
@@ -365,7 +363,6 @@ export function initRealtime() {
   socket.on('mqtt-messages', (batch) => {
     if (Array.isArray(batch)) for (const msg of batch) s.ingestMessage(msg);
   });
-  socket.on('mqtt-message', (msg) => s.ingestMessage(msg)); // backward compat
   socket.on('broker-stats', (stats) => {
     for (const st of stats) s.upsertBroker({ id: st.brokerId, status: st.status, metrics: st.metrics, canaryState: st.canary ?? null });
   });
@@ -488,8 +485,8 @@ export function refreshOpcuaSoon(delayMs = 150) {
 }
 
 async function refreshOpcua() {
-  // Use the api client, not a raw fetch: it attaches the bearer token, so on an
-  // auth-enabled server this no longer 401s and wipes the OPC UA list to empty.
+  // Use the api client, not a raw fetch: it attaches the bearer token. Without
+  // it an auth-enabled server answers 401 and the OPC UA list is wiped to empty.
   try {
     const body = await api.listOpcua();
     useStore.getState().setOpcua(body?.connections || []);

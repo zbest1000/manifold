@@ -5,19 +5,11 @@ import { Input, SegmentedControl, StatusText, TableSort, Th, EmptyState } from '
 import { nextSort } from '@/lib/sortRows';
 import { buildLiveRows, filterLiveRows, sortLiveRows, liveCounts, visibleWindow } from '@/lib/deviceTagView';
 import { formatAge } from '@/lib/deviceStatus';
+import { useNow } from '@/lib/useActiveAlarms';
 import { FromProfileBadge } from './FormControls';
 
 const ROW_H = 32;
 const COLS = ['w-[30%]', 'w-[12%]', 'w-[8%]', 'w-[13%]', 'w-[8%]', 'w-[29%]'];
-
-function useNow(ms) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), ms);
-    return () => clearInterval(t);
-  }, [ms]);
-  return now;
-}
 
 const QUALITY_TONE = { good: 'good', uncertain: 'warn', bad: 'bad', none: 'neutral' };
 
@@ -75,7 +67,7 @@ function Row({ r, index }) {
  * reason. Filter, sort, and windowed rendering (fixed 32px rows), so 2,000 tags cost as much as 30.
  */
 export default function LiveTagsTable({ tags, values, quarantineReasons, groups, initialChip = 'all' }) {
-  const now = useNow(1000);
+  const now = useNow(true);
   const [text, setText] = useState('');
   const [chip, setChip] = useState(initialChip);
   const [sort, setSort] = useState({ key: 'key', dir: 'asc' });

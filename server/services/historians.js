@@ -302,7 +302,7 @@ async function timebaseWrite(conn, points, fetchImpl) {
   // Null value: a Bad-quality sample (e.g. the Bad point published on
   // disconnect) has no value. We send `v: null` with its `q`. UNVERIFIED:
   // Timebase's accepted shape for a null v has not been checked against the
-  // real product (the old code sent the string "null", which is wrong). A null
+  // real product (the string "null" would be wrong). A null
   // value WITHOUT an explicit quality carries no information and is skipped.
   const byTag = new Map();
   let skipped = 0;

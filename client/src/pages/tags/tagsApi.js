@@ -65,15 +65,6 @@ export const fetchDevices = () => api.devices().then((r) => r.devices || []);
 /** One level of the observed topic tree under `prefix` (same API the Flows view uses) -> { children, truncated }. */
 export const topicChildren = (brokerId, prefix = '') => api.topicTree(brokerId, prefix, 300);
 
-/** Effective tags of a device with their metadata (property, unit, type), flattening poll-group folders. */
-export async function fetchDeviceTags(deviceId) {
-  const src = { type: 'device', id: deviceId };
-  const top = await browse(src, '');
-  const folders = top.filter((n) => n.kind === 'folder');
-  const nested = await Promise.all(folders.map((f) => browse(src, f.address)));
-  return [...top.filter((n) => n.kind === 'tag'), ...nested.flat().filter((n) => n.kind === 'tag')];
-}
-
 /** GET /api/tags/bindings/migrations -> { candidates: [{ route, mapping, differences, blocked }] } (pipeline routes the old Tags flow created). */
 export const fetchMigrations = () => call('/api/tags/bindings/migrations');
 

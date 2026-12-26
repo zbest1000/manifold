@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Maintenance
+
+- Removed unused code and two unused client packages (date-fns, framer-motion). A malformed Sparkplug payload no
+  longer prints a stack trace to the log; the error is still recorded on the message.
+- Documentation: a copy pass over every page, with corrections where a page disagreed with the code.
+
 ## [1.2.0] - 2026-12-06
 
 ### Added

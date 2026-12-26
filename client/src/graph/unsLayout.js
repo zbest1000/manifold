@@ -102,8 +102,8 @@ export function collapseAllKeys(roots) {
 
 /**
  * Sibling order: by name (natural: line2 before line10). Deliberately NOT by
- * live topic count, which changes on every data flush and used to reorder a
- * branch while the user was reading it.
+ * live topic count, which changes on every data flush and would reorder a
+ * branch while the user is reading it.
  */
 export const compareSiblings = (a, b) => compareNames(a.name, b.name);
 
@@ -387,9 +387,4 @@ export function pickBadge(laidNodes, posOf, pt, radius) {
     }
   }
   return best;
-}
-
-/** Is a world point on the +/- affordance below a node's badge? (kept for callers; see pickBadge) */
-export function onToggleAffordance(l, P, p) {
-  return l.hasKids && p.y > P.y + R - 6 && Math.abs(p.x - P.x) < 12;
 }

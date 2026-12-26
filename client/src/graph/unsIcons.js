@@ -93,16 +93,11 @@ export function fullLibraryLoaded() {
 
 /**
  * Warm the icon registry. The curated set is bundled synchronously, so this
- * only kicks off the (cheap) custom-icon fetch; it no longer pulls the 700 KB
- * Lucide chunk. Kept as the entry point UnsTopology/pickers already call.
+ * only starts the (cheap) custom-icon fetch. The full Lucide library (700 KB)
+ * is a separate opt-in, see loadFullLibrary().
  */
 export function loadIcons() {
   return loadCustomIcons();
-}
-
-/** The default icon sources are bundled — always ready. */
-export function iconsLoaded() {
-  return true;
 }
 
 /** All available icon names (kebab-case), for the picker. */

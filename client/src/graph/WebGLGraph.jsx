@@ -613,7 +613,6 @@ export default function WebGLGraph({ data, styleId = 'standard', selectedId = nu
   );
 }
 
-// ---------------------------------------------------------------------------
 function upload(gl, b, { pos, color, size, linePos }) {
   gl.bindBuffer(gl.ARRAY_BUFFER, b.pos);
   gl.bufferData(gl.ARRAY_BUFFER, pos, gl.STATIC_DRAW);

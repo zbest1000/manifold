@@ -505,11 +505,14 @@ export async function build({ root = path.resolve(here, '..'), out = path.join(h
     );
   }
 
+  // Version and licence are already in the line above the title; these are the counts the build can prove.
+  const driverCount = exists('server/drivers')
+    ? fs.readdirSync(path.join(root, 'server/drivers')).filter((d) => exists(`server/drivers/${d}/index.js`)).length
+    : 0;
   const facts = [
-    `<li><b>${escapeHtml(version)}</b> current version</li>`,
+    driverCount ? `<li><b>${driverCount}</b> read-only device drivers</li>` : '',
     toolCount ? `<li><b>${toolCount}</b> MCP tools</li>` : '',
     `<li><b>${pages.length}</b> documentation pages</li>`,
-    `<li><b>${escapeHtml(license)}</b> license</li>`,
   ].filter(Boolean);
   const landingHtml = fill(
     tpl('landing.html'),

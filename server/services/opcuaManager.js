@@ -60,14 +60,12 @@ const APPLICATION_NAME = 'Manifold';
 const APPLICATION_URI = 'urn:manifold:client';
 const DISCOVERY_TIMEOUT_MS = 10_000;
 
-// ---------------------------------------------------------------------------
 // Application PKI (lazily initialized, shared by every secure connection).
 // Rooted at <MANIFOLD_DATA_DIR|server/data>/pki with the standard node-opcua
 // layout: own/{certs,private}, trusted/certs, rejected/, issuers/...
 // Unknown server certificates are NOT auto-accepted; they land in rejected/
 // where the trust API (or a connect with trustServer:true) can promote them.
 // The private key is kept owner-only (0600 in a 0700 folder).
-// ---------------------------------------------------------------------------
 
 let certificateManagerPromise = null;
 
@@ -165,11 +163,9 @@ function readCertificateFolder(folder) {
   return out;
 }
 
-// ---------------------------------------------------------------------------
 // Errors an operator can act on. node-opcua reports most failures as a status
 // code name buried in a multi-line message; translate the common ones and keep
 // the original code in brackets.
-// ---------------------------------------------------------------------------
 
 function statusName(message) {
   const m = /\b(Bad[A-Za-z]+|Uncertain[A-Za-z]+)\b/.exec(message);
@@ -260,11 +256,9 @@ function withTimeout(promise, ms, what) {
   return Promise.race([promise, deadline]).finally(() => clearTimeout(timer));
 }
 
-// ---------------------------------------------------------------------------
 // Values. node-opcua hands out 64-bit integers as [high, low] 32-bit words,
 // numeric arrays as typed arrays and structures as ExtensionObjects; make all
 // of them plain JSON so sockets, bindings and the UI see the same thing.
-// ---------------------------------------------------------------------------
 
 function int64ToString([high, low], unsigned) {
   const big = (BigInt(high >>> 0) << 32n) | BigInt(low >>> 0);

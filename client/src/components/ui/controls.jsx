@@ -4,9 +4,7 @@ import { ChevronDown } from 'lucide-react';
 import clsx from 'clsx';
 import { Tooltip } from './tooltip';
 
-/* ------------------------------------------------------------------ */
-/* Buttons                                                             */
-/* ------------------------------------------------------------------ */
+// Buttons
 
 /** Spinner — a 12-16px activity indicator for buttons and inline loading. */
 export function Spinner({ size = 14, className, label }) {
@@ -103,9 +101,7 @@ export function IconButton({ icon: Icon, label, side = 'top', size = 16, active 
   );
 }
 
-/* ------------------------------------------------------------------ */
-/* Form controls                                                       */
-/* ------------------------------------------------------------------ */
+// Form controls
 
 const CONTROL_BASE =
   'rounded-md border border-line-strong bg-field px-2.5 py-[5px] text-sm text-fg placeholder:text-faint transition-colors duration-150 ' +

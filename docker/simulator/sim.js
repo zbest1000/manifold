@@ -25,10 +25,8 @@ const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const jitter = (base, spread) => +(base + (Math.random() - 0.5) * spread).toFixed(2);
 const range = (n) => Array.from({ length: n }, (_, i) => i + 1);
 
-// ---------------------------------------------------------------------------
 // Per-sensor value models. Each returns a payload object; some carry state
 // across ticks (counters) via the `s` scratch object stored on the topic.
-// ---------------------------------------------------------------------------
 const SENSORS = {
   temperature: () => ({ value: jitter(46, 10), unit: 'C' }),
   pressure: () => ({ value: jitter(4.2, 0.9), unit: 'bar' }),
@@ -58,11 +56,9 @@ const MACHINE_SENSORS = {
 };
 const MACHINES = Object.keys(MACHINE_SENSORS);
 
-// ---------------------------------------------------------------------------
 // Build the topic set programmatically. Each entry: { topic, gen, s, every }.
 // `every` (>1) publishes on a subset of ticks so the namespace shows a mix of
 // fast and slow (occasionally "overdue") branches, like a real plant.
-// ---------------------------------------------------------------------------
 function buildTopics() {
   const topics = [];
   const add = (topic, sensor, every = 1) => topics.push({ topic, gen: SENSORS[sensor], s: {}, every });
@@ -120,9 +116,7 @@ function buildTopics() {
 
 const TOPICS = buildTopics();
 
-// ---------------------------------------------------------------------------
 // Sparkplug B — several edge nodes and devices.
-// ---------------------------------------------------------------------------
 const PROTO = `
   syntax = "proto2";
   message Payload {
@@ -219,7 +213,6 @@ function deviceData(e, d) {
   });
 }
 
-// ---------------------------------------------------------------------------
 console.log(`simulator: ${TOPICS.length} plain topics + ${EDGES.length} Sparkplug edges → ${URL}`);
 const client = mqtt.connect(URL, { reconnectPeriod: 3000, clientId: `manifold-sim-${Date.now()}` });
 

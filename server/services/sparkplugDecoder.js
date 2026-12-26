@@ -9,7 +9,6 @@ class SparkplugDecoder {
 
   async initializeProtobuf() {
     try {
-      // Define Sparkplug B protobuf schema inline for simplicity
       const protoSchema = `
         syntax = "proto2";
 
@@ -133,8 +132,6 @@ class SparkplugDecoder {
       // template / historical flag silently decodes to null/undefined.
       this.root = protobuf.parse(protoSchema, { keepCase: true }).root;
       this.Payload = this.root.lookupType('Payload');
-      
-      console.log('✅ Sparkplug B protobuf schema initialized');
     } catch (error) {
       console.error('Failed to initialize Sparkplug protobuf schema:', error);
       throw error;
@@ -146,25 +143,18 @@ class SparkplugDecoder {
       throw new Error('Protobuf schema not initialized');
     }
 
-    try {
-      // Decode the protobuf message
-      const message = this.Payload.decode(buffer);
-      const object = this.Payload.toObject(message, {
-        longs: String,
-        enums: String,
-        bytes: String,
-        defaults: true,
-        arrays: true,
-        objects: true,
-        oneofs: true
-      });
-
-      // Process and enhance the decoded payload
-      return this.processSparkplugPayload(object);
-    } catch (error) {
-      console.error('Failed to decode Sparkplug payload:', error);
-      throw error;
-    }
+    // Throws on a malformed payload; the caller records the error on the message.
+    const message = this.Payload.decode(buffer);
+    const object = this.Payload.toObject(message, {
+      longs: String,
+      enums: String,
+      bytes: String,
+      defaults: true,
+      arrays: true,
+      objects: true,
+      oneofs: true
+    });
+    return this.processSparkplugPayload(object);
   }
 
   processSparkplugPayload(payload) {
@@ -187,11 +177,10 @@ class SparkplugDecoder {
       processed.metrics = payload.metrics.map(metric => this.processMetric(metric));
       processed.summary.metricCount = processed.metrics.length;
 
-      // Generate summary statistics
       processed.metrics.forEach(metric => {
         const dataType = this.getDataTypeName(metric.datatype);
         processed.summary.dataTypes[dataType] = (processed.summary.dataTypes[dataType] || 0) + 1;
-        
+
         if (metric.alias) {
           processed.summary.aliases.push(metric.alias);
         }
@@ -224,7 +213,6 @@ class SparkplugDecoder {
       properties: this.processPropertySet(metric.properties)
     };
 
-    // Add human-readable description
     processed.description = this.generateMetricDescription(processed);
 
     return processed;
@@ -268,7 +256,6 @@ class SparkplugDecoder {
   }
 
   extractMetricValue(metric) {
-    // Extract value based on the oneof field
     if (metric.int_value !== undefined) return this._reinterpretInt32(metric.int_value, metric.datatype);
     if (metric.long_value !== undefined) return this._reinterpretInt64(metric.long_value, metric.datatype);
     if (metric.float_value !== undefined) return metric.float_value;
@@ -361,7 +348,7 @@ class SparkplugDecoder {
   getDataTypeName(datatype) {
     const datatypes = {
       1: 'Int8',
-      2: 'Int16', 
+      2: 'Int16',
       3: 'Int32',
       4: 'Int64',
       5: 'UInt8',
@@ -438,7 +425,6 @@ class SparkplugDecoder {
     }
   }
 
-  // Static method to parse Sparkplug topic structure
   static parseSparkplugTopic(topic) {
     const parts = topic.split('/');
 
@@ -473,10 +459,9 @@ class SparkplugDecoder {
       deviceId: parts.length > 4 ? parts.slice(4).join('/') : null
     };
 
-    // Add human-readable message type description
     const messageTypes = {
       'NBIRTH': 'Node Birth Certificate',
-      'DBIRTH': 'Device Birth Certificate', 
+      'DBIRTH': 'Device Birth Certificate',
       'NDATA': 'Node Data',
       'DDATA': 'Device Data',
       'NDEATH': 'Node Death Certificate',
@@ -488,84 +473,6 @@ class SparkplugDecoder {
     result.messageTypeDescription = messageTypes[result.messageType] || result.messageType;
 
     return result;
-  }
-
-  // Method to validate if a topic is Sparkplug B
-  static isSparkplugBTopic(topic) {
-    return topic.startsWith('spBv1.0/') && topic.split('/').length >= 4;
-  }
-
-  // Generate summary for multiple Sparkplug messages
-  generateSessionSummary(messages) {
-    const summary = {
-      totalMessages: messages.length,
-      messageTypes: {},
-      groups: new Set(),
-      edgeNodes: new Set(),
-      devices: new Set(),
-      metrics: new Set(),
-      aliases: new Set(),
-      timeRange: {
-        start: null,
-        end: null
-      },
-      dataTypes: {},
-      birthCertificates: 0,
-      deaths: 0
-    };
-
-    messages.forEach(msg => {
-      if (msg.sparkplug) {
-        const topicInfo = SparkplugDecoder.parseSparkplugTopic(msg.topic);
-        
-        if (topicInfo) {
-          summary.messageTypes[topicInfo.messageType] = (summary.messageTypes[topicInfo.messageType] || 0) + 1;
-          summary.groups.add(topicInfo.groupId);
-          summary.edgeNodes.add(topicInfo.edgeNodeId);
-          
-          if (topicInfo.deviceId) {
-            summary.devices.add(topicInfo.deviceId);
-          }
-
-          if (topicInfo.messageType.includes('BIRTH')) {
-            summary.birthCertificates++;
-          }
-
-          if (topicInfo.messageType.includes('DEATH')) {
-            summary.deaths++;
-          }
-        }
-
-        if (msg.sparkplug.metrics) {
-          msg.sparkplug.metrics.forEach(metric => {
-            if (metric.name) summary.metrics.add(metric.name);
-            if (metric.alias) summary.aliases.add(metric.alias);
-            
-            const dataType = metric.datatypeName;
-            summary.dataTypes[dataType] = (summary.dataTypes[dataType] || 0) + 1;
-          });
-        }
-
-        if (msg.sparkplug.timestamp) {
-          const timestamp = new Date(msg.sparkplug.timestamp);
-          if (!summary.timeRange.start || timestamp < summary.timeRange.start) {
-            summary.timeRange.start = timestamp;
-          }
-          if (!summary.timeRange.end || timestamp > summary.timeRange.end) {
-            summary.timeRange.end = timestamp;
-          }
-        }
-      }
-    });
-
-    // Convert sets to arrays for JSON serialization
-    summary.groups = Array.from(summary.groups);
-    summary.edgeNodes = Array.from(summary.edgeNodes);
-    summary.devices = Array.from(summary.devices);
-    summary.metrics = Array.from(summary.metrics);
-    summary.aliases = Array.from(summary.aliases);
-
-    return summary;
   }
 }
 

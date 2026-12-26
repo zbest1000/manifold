@@ -61,8 +61,3 @@ export function mergeGroups(profileGroups, ownGroups) {
   for (const g of ownGroups || []) if (g?.id) byId.set(g.id, g);
   return [...byId.values()];
 }
-
-/** Count how many tag templates a profile has and how many params it declares, for the list. */
-export function profileSummary(p) {
-  return { tags: p.tags?.length || 0, params: (p.params || []).map((x) => x.name), instances: p.instances || [] };
-}

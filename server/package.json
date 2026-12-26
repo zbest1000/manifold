@@ -1,7 +1,7 @@
 {
   "name": "manifold-server",
   "version": "1.2.0",
-  "description": "MQTT + OPC UA exploration backend with real-time streaming",
+  "description": "Manifold server: MQTT, OPC UA and read-only device drivers, REST API and Socket.IO",
   "main": "index.js",
   "scripts": {
     "start": "node index.js",
