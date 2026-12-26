@@ -25,8 +25,6 @@ export function statusTopic(template) {
 
 // ---- template validation ---------------------------------------------------
 
-export const TEMPLATE_VARIABLES = [{ token: '{name}', help: 'tag name, with spaces and / + # replaced by _' }];
-
 /** Returns an error string, or null when the template is publishable. */
 export function validateTemplate(template) {
   const t = String(template ?? '');

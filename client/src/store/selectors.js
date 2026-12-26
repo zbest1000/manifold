@@ -40,9 +40,6 @@ export const useConnections = () => useStore(useShallow((s) => ({ brokers: s.bro
  */
 export const useDataTick = (active = true) => useStore((s) => (active ? s.dataTick : 0));
 
-/** Per-broker structure version (bumps only when the topic SET changes). */
-export const useTopicVersion = (brokerId) => useStore((s) => s.topicVersion[brokerId] || 0);
-
 /** Sum of the structure versions of several brokers (changes when any set changes). */
 export const useTopicVersionSum = (brokerIds) =>
   useStore((s) => brokerIds.reduce((n, id) => n + (s.topicVersion[id] || 0), 0));

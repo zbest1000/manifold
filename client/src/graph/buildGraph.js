@@ -286,7 +286,7 @@ export function buildSparkplugGraph(broker, topology) {
  * A filter is a query, not a destination — `spBv1.0/#` from two clients can
  * cover completely different concrete topics. `resolution.byFilter` (from the
  * server trie) supplies exact matchCounts + covering roots per filter, so shared
- * filters remain visible hubs but no longer HIDE what each actually receives.
+ * filters remain visible hubs without hiding what each actually receives.
  * `expanded` is a Map(path -> children[]) from /topictree, so leaves appear only
  * where the user drills in; children beyond the budget roll into collapsedCount
  * ("+N") badges. Filters that match nothing are flagged (group 'alarm') —
@@ -433,68 +433,6 @@ export function coverageToMatchIds(brokerId, results) {
     for (const s of r.sample || []) addWithAncestors(s.topic);
   }
   return ids;
-}
-
-/**
- * (Legacy) flat pub/sub graph: Broker → Client → literal filter strings. Kept for
- * reference; the Flows view uses buildLineageGraph, which resolves wildcards.
- */
-export function buildPubSubGraph(broker, { clients = [], subscriptions = [] }) {
-  const nodes = new Map();
-  const links = [];
-  const rootId = `ps:${broker.id}:root`;
-  nodes.set(rootId, {
-    id: rootId,
-    label: broker.name || `${broker.host}:${broker.port}`,
-    group: 'broker',
-    kind: 'broker',
-    degree: 0,
-    meta: { brokerId: broker.id }
-  });
-
-  for (const c of clients) {
-    const id = `ps:${broker.id}:c:${c.id}`;
-    nodes.set(id, {
-      id,
-      label: c.id,
-      group: c.connected ? 'telemetry' : 'alarm',
-      kind: 'mqtt-client',
-      degree: 0,
-      meta: { kind: 'client', username: c.username, ip: c.ip, connected: c.connected, subscriptionsCount: c.subscriptionsCount }
-    });
-    links.push({ source: rootId, target: id });
-  }
-
-  for (const s of subscriptions) {
-    const clientNode = `ps:${broker.id}:c:${s.clientId}`;
-    if (!nodes.has(clientNode)) {
-      // A subscription for a client not in the clients list — add a stub client.
-      nodes.set(clientNode, {
-        id: clientNode,
-        label: s.clientId,
-        group: 'telemetry',
-        kind: 'mqtt-client',
-        degree: 0,
-        meta: { kind: 'client' }
-      });
-      links.push({ source: rootId, target: clientNode });
-    }
-    const topicId = `ps:${broker.id}:t:${s.topic}`;
-    if (!nodes.has(topicId)) {
-      nodes.set(topicId, {
-        id: topicId,
-        label: s.topic,
-        group: 'topic',
-        kind: 'sub-filter',
-        degree: 0,
-        meta: { kind: 'filter', topic: s.topic }
-      });
-    }
-    links.push({ source: clientNode, target: topicId, kind: 'subscribe' });
-  }
-
-  computeDegree(nodes, links);
-  return { nodes: Array.from(nodes.values()), links };
 }
 
 function opcuaGroup(nodeClass) {

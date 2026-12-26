@@ -172,7 +172,7 @@ jobs:
       - name: Lint MCP server
         working-directory: mcp
         run: npm run lint
-      - name: Verify MCP server starts and registers tools
+      - name: Check the MCP server parses
         working-directory: mcp
         run: node --check index.js
 

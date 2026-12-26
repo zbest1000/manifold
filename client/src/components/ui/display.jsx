@@ -3,9 +3,7 @@ import { X, AlertTriangle, Info, CheckCircle2, XCircle, RefreshCw } from 'lucide
 import clsx from 'clsx';
 import { Button } from './controls';
 
-/* ------------------------------------------------------------------ */
-/* Surfaces                                                            */
-/* ------------------------------------------------------------------ */
+// Surfaces
 
 /** Card — a flat panel: 1px hairline, 8px radius, no shadow. Prefer <Panel>. */
 export function Card({ className, children, ...rest }) {
@@ -44,9 +42,7 @@ export function Panel({ title, description, count, actions, flush = false, as: T
   );
 }
 
-/* ------------------------------------------------------------------ */
-/* State                                                               */
-/* ------------------------------------------------------------------ */
+// State
 
 const TONE_OF = {
   connected: 'good',
@@ -126,9 +122,7 @@ export function Badge({ status, tone, children, className }) {
   );
 }
 
-/* ------------------------------------------------------------------ */
-/* Data display                                                        */
-/* ------------------------------------------------------------------ */
+// Data display
 
 /**
  * Stat — one number with its label. No icon tile. Optional unit, secondary
@@ -265,9 +259,7 @@ export function Timestamp({ value, className }) {
   );
 }
 
-/* ------------------------------------------------------------------ */
-/* Feedback                                                            */
-/* ------------------------------------------------------------------ */
+// Feedback
 
 /** EmptyState — text first, one action. The icon (optional) is small and quiet. */
 export function EmptyState({ icon: Icon, title, hint, action, className }) {

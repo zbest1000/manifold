@@ -30,8 +30,8 @@ import {
   watchCanvasSize
 } from './canvasKit';
 
-// Labels are drawn at a constant on-screen size (they used to scale with the
-// world, so at the zoom a typical graph fits at they were a 4px smear).
+// Labels are drawn at a constant on-screen size. Scaled with the world they
+// would be a 4px smear at the zoom a typical graph fits at.
 const LABEL_PX = 12;
 const VALUE_PX = 11;
 const LABEL_MAX_W = 150; // CSS px; longer names get a measured ellipsis
@@ -257,8 +257,8 @@ const ForceGraph = forwardRef(function ForceGraph(
 
     // Label level-of-detail: in dense graphs only a prioritised, collision-free
     // subset of labels is drawn (see labelLod.js); leaf labels wait for zoom.
-    // Collision culling applies at every size (small graphs used to draw every
-    // label, so siblings' names overprinted each other); below LOD_MIN_NODES the
+    // Collision culling applies at every size (without it siblings' names
+    // overprint each other even in a small graph); below LOD_MIN_NODES the
     // leaf-zoom gate is off, so a small graph still labels its leaves.
     const lod = !big;
     const dense = nodes.length > LOD_MIN_NODES;
@@ -457,9 +457,9 @@ const ForceGraph = forwardRef(function ForceGraph(
     if (!canvas || !data) return;
 
     // Same node/link set as before (a periodic poll handing in a fresh but
-    // identical topology): refresh node payloads in place and repaint — do NOT
-    // rebuild and re-heat the simulation, which made the layout jump every few
-    // seconds and kept the animation loop running forever.
+    // identical topology): refresh node payloads in place and repaint. Rebuilding
+    // and re-heating the simulation would make the layout jump on every poll
+    // and keep the animation loop running forever.
     const sig = graphSignature(data);
     if (sig === sigRef.current && nodesRef.current.length === data.nodes.length && builtLayoutRef.current === layout) {
       const byId = nodeByIdRef.current;
@@ -482,7 +482,7 @@ const ForceGraph = forwardRef(function ForceGraph(
     const prev = new Map(nodesRef.current.map((n) => [n.id, n]));
     const known = data.nodes.reduce((c, n) => c + (prev.has(n.id) ? 1 : 0), 0);
     // The node under an active drag keeps its pin: the drag handlers look the node up by id, so they
-    // move this new object from here on (they used to keep moving the replaced one).
+    // move this new object from here on, not the one it replaced.
     const draggingId = draggingIdRef.current;
     const nodes = data.nodes.map((n) => {
       const old = prev.get(n.id);
@@ -612,8 +612,8 @@ const ForceGraph = forwardRef(function ForceGraph(
     simRef.current = sim;
     return () => sim.stop();
     // Restarts the simulation only for new data/layout. Style, selection, focus
-    // and search changes repaint (effect below) — they used to be in this
-    // dependency list through `draw`, so every click re-heated the whole layout.
+    // and search changes repaint (effect below); as dependencies here they
+    // would re-heat the whole layout on every click.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- style for collide radius is read at build time on purpose
   }, [data, layout]);
 
@@ -1024,9 +1024,7 @@ const ForceGraph = forwardRef(function ForceGraph(
 
 export default ForceGraph;
 
-// ---------------------------------------------------------------------------
 // Rendering helpers
-// ---------------------------------------------------------------------------
 function nodeRadius(n, style) {
   const base = style.nodeMinRadius;
   const scaled = base + Math.sqrt(n.degree || 0) * 3;
@@ -1162,9 +1160,7 @@ function drawMinimap(ctx, nodes, bounds, t, size, style, colorFor) {
   ctx.restore();
 }
 
-// ---------------------------------------------------------------------------
 // Layout helpers
-// ---------------------------------------------------------------------------
 function computeDepths(nodes, links) {
   const childrenOf = new Map();
   const hasParent = new Set();

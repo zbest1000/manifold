@@ -1,7 +1,7 @@
 {
   "name": "manifold-mcp",
   "version": "1.2.0",
-  "description": "MCP server exposing Manifold MQTT + OPC UA exploration tools",
+  "description": "MCP server for Manifold: tools over its REST API for brokers, topics, the UNS, mappings, alerts and OPC UA",
   "type": "module",
   "main": "index.js",
   "bin": {

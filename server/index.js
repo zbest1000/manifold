@@ -263,7 +263,7 @@ function authFailureExceeded(ip) {
 
 // Shared auth check used by BOTH the REST middleware and the Socket.IO
 // handshake so the brute-force throttle and failure accounting can never drift
-// between the two entry points (they used to — the socket path had neither).
+// between the two entry points.
 // Returns { identity } on success or { throttled } / {} on failure.
 function checkAuth(token, ip) {
   const identity = identityForToken(token);
@@ -337,8 +337,8 @@ app.use('/api', (req, res, next) => {
 });
 
 // Serve the built SPA whenever it exists on disk — not gated on NODE_ENV, which
-// nothing outside Docker sets, so `npm run build && npm start` used to yield a
-// blank "Cannot GET /". A built client/dist is the signal, not an env var.
+// nothing outside Docker sets; gated on it, `npm run build && npm start` would
+// answer "Cannot GET /". A built client/dist is the signal, not an env var.
 const clientDist = path.join(__dirname, '../client/dist');
 const serveClient = fs.existsSync(path.join(clientDist, 'index.html'));
 if (serveClient) {
@@ -776,16 +776,16 @@ server.on('error', (error) => {
 
 // Fail closed: with no auth token configured the control plane binds loopback
 // only, so an accidentally-open instance is reachable solely from its own host.
-// Exposing an unauthenticated instance beyond localhost is now a deliberate act:
+// Exposing an unauthenticated instance beyond localhost is a deliberate act:
 // set MANIFOLD_HOST=0.0.0.0 explicitly (and you'll be warned). With auth on, the
-// default is all interfaces as before. (HOST is computed with the auth settings above.)
+// default is all interfaces. (HOST is computed with the auth settings above.)
 server.listen(PORT, HOST, () => {
   app.locals.runtime.ready = true;
   const shown = server.address() && typeof server.address() === 'object' ? server.address().port : PORT;
   console.log(`Manifold ${VERSION} listening on ${HOST}:${shown} (data directory ${DATA_DIR}, pid ${process.pid})`);
   if (require('./services/egressGuard').ALLOW_PRIVATE) {
     console.warn(
-      '⚠️  MANIFOLD_ALLOW_PRIVATE_TARGETS is set — the network scanner and outbound ' +
+      'WARNING: MANIFOLD_ALLOW_PRIVATE_TARGETS is set — the network scanner and outbound ' +
         'clients may reach RFC1918/LAN addresses. This is safe on a trusted on-prem ' +
         'network but turns an internet-exposed instance into an SSRF/scan pivot. ' +
         '(Loopback and cloud metadata stay blocked.)'
@@ -807,7 +807,7 @@ server.listen(PORT, HOST, () => {
   }
   if (require('./services/egressGuard').ALLOW_LOOPBACK_DEVICES) {
     console.warn(
-      '⚠️  MANIFOLD_ALLOW_LOOPBACK_DEVICES is set — device-driver targets (PLC/simulator hosts) ' +
+      'WARNING: MANIFOLD_ALLOW_LOOPBACK_DEVICES is set — device-driver targets (PLC/simulator hosts) ' +
         'may be 127.0.0.0/8 or ::1. Intended for local simulators; leave unset in production. ' +
         '(Cloud-metadata ranges stay blocked.)'
     );
@@ -833,7 +833,7 @@ server.listen(PORT, HOST, () => {
       );
     } else {
       console.warn(
-        `🚨  MANIFOLD_AUTH_TOKEN is not set but the server is bound to ${HOST} — the API and ` +
+        `WARNING: MANIFOLD_AUTH_TOKEN is not set but the server is bound to ${HOST} — the API and ` +
           'socket are UNAUTHENTICATED and reachable off-host. Anyone who can reach this port ' +
           'can publish to brokers and start network scans. Set MANIFOLD_AUTH_TOKEN NOW.'
       );

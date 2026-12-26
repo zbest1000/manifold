@@ -64,6 +64,3 @@ export const instantiateProfile = (id, body) => jsonRequest(`/api/devices/profil
  * (index into `devices`) when any row is invalid; then nothing was created.
  */
 export const bulkCreateDevices = (devices, profileId) => jsonRequest('/api/devices/bulk', { method: 'POST', body: { devices, ...(profileId ? { profileId } : {}) } });
-
-/** POST /api/system/discovery/start; the server's refusal text is shown verbatim. */
-export const startDiscoveryScan = (options) => jsonRequest('/api/system/discovery/start', { method: 'POST', body: options });

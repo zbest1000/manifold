@@ -1,7 +1,6 @@
 // Asset-path helpers. validateAssetPath mirrors server/services/bindingModel.js
 // (validateAssetPath, valueTopicOf, statusTopicOf, metaTopicOf) so the wizard
 // reports the same problems the server would, before a request is made.
-import { slug } from './helpers';
 
 /** Trim whitespace and trailing slashes (the server also drops trailing slashes). */
 export const normalizeAssetPath = (p) => String(p ?? '').trim().replace(/\/+$/, '');
@@ -30,10 +29,6 @@ export function validateAssetTemplate(t, allowed) {
   if (unknown.length) return `Unknown placeholder {${unknown[0]}}. Allowed: ${[...allowed].map((n) => `{${n}}`).join(', ')}.`;
   return validateAssetPath(v.replace(/\{[A-Za-z_][A-Za-z0-9_]*\}/g, 'x'), 'Asset path template');
 }
-
-export const assetValueTopic = (asset, name) => `${asset}/${slug(name)}`;
-export const assetStatusTopic = (asset) => `${asset}/_status`;
-export const assetMetaTopic = (asset) => `${asset}/_meta`;
 
 /** Parent of a path ('a/b/c' -> 'a/b', 'a' -> ''). */
 export const parentPath = (p) => String(p ?? '').split('/').slice(0, -1).join('/');

@@ -15,7 +15,6 @@ const APP = Object.freeze({
   NULL: 0, BOOLEAN: 1, UNSIGNED: 2, SIGNED: 3, REAL: 4, DOUBLE: 5, OCTET_STRING: 6,
   CHARACTER_STRING: 7, BIT_STRING: 8, ENUMERATED: 9, DATE: 10, TIME: 11, OBJECT_ID: 12,
 });
-const APP_NAMES = ['null', 'boolean', 'unsigned', 'signed', 'real', 'double', 'octet-string', 'character-string', 'bit-string', 'enumerated', 'date', 'time', 'object-identifier'];
 
 const MAX_INSTANCE = 0x3fffff; // 22 bits
 const WILDCARD_INSTANCE = 4194303;
@@ -344,7 +343,6 @@ function readErrorPair(buf, off) {
 
 module.exports = {
   APP,
-  APP_NAMES,
   MAX_INSTANCE,
   WILDCARD_INSTANCE,
   BacnetDecodeError,

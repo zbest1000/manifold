@@ -4,9 +4,7 @@ import clsx from 'clsx';
 import { IconButton } from './controls';
 import { Tooltip } from './tooltip';
 
-/* ------------------------------------------------------------------ */
-/* Table: real <table> semantics, compact rows, optional sortable heads */
-/* ------------------------------------------------------------------ */
+// Table: real <table> semantics, compact rows, optional sortable heads
 
 /** Table — a scroll-contained, captioned table. `caption` is read by screen readers. */
 export function Table({ caption, children, className, wrapperClassName }) {
@@ -119,9 +117,7 @@ export function RowActions({ what, onEdit, onDelete, children }) {
   );
 }
 
-/* ------------------------------------------------------------------ */
-/* Page layout                                                         */
-/* ------------------------------------------------------------------ */
+// Page layout
 
 /** PageBody — the scrolling content area under a PageHeader (responsive gutter). */
 export function PageBody({ children, className }) {

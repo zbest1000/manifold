@@ -1,7 +1,7 @@
 {
   "name": "manifold",
   "version": "1.2.0",
-  "description": "A node-graph explorer for MQTT and OPC UA networks, with an MCP server for AI agents",
+  "description": "Self-hosted explorer for live plant data from MQTT brokers, OPC UA servers and devices, with an MCP server",
   "scripts": {
     "dev": "concurrently -n server,client -c cyan,magenta \"npm run server:dev\" \"npm run client:dev\"",
     "start": "npm run server:start",

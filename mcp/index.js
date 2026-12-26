@@ -2,9 +2,9 @@
 /**
  * Manifold MCP server.
  *
- * Exposes the MQTT + OPC UA exploration backend as Model Context Protocol tools
- * so any MCP-capable client (Claude Desktop, IDE agents, etc.) can discover
- * brokers, browse topics, read live payloads, and walk an OPC UA address space.
+ * Exposes the Manifold backend as Model Context Protocol tools so any
+ * MCP-capable client (a desktop assistant, an IDE agent) can list brokers,
+ * browse topics, read live payloads and walk an OPC UA address space.
  *
  * It is a thin, stateless bridge over the backend REST API — start the backend
  * first (default http://localhost:5000) and point MANIFOLD_API_URL at it.
@@ -55,9 +55,7 @@ function fail(error) {
 
 const server = new McpServer({ name: 'manifold', version: '1.2.0' });
 
-// ---------------------------------------------------------------------------
 // System / discovery
-// ---------------------------------------------------------------------------
 server.tool(
   'system_status',
   'Get the current status of the Manifold backend: connected MQTT brokers, OPC UA endpoints, and discovery state.',
@@ -143,9 +141,7 @@ server.tool(
   }
 );
 
-// ---------------------------------------------------------------------------
 // MQTT
-// ---------------------------------------------------------------------------
 server.tool(
   'mqtt_list_brokers',
   'List all MQTT broker connections with their status and metrics. Each broker also carries `posture` (counts of security findings by severity and the worst one; details via mqtt_broker_posture), `canaryState` (state of the opt-in round-trip canary, null when it is off; details via mqtt_broker_canary) and `intake` (the subscription filter requested and the one the broker actually granted).',
@@ -1098,9 +1094,7 @@ server.tool(
   }
 );
 
-// ---------------------------------------------------------------------------
 // OPC UA
-// ---------------------------------------------------------------------------
 server.tool(
   'opcua_list_connections',
   'List all OPC UA server connections with their status.',
@@ -1198,9 +1192,7 @@ server.tool(
   }
 );
 
-// ---------------------------------------------------------------------------
 // CESMII SMIP (Smart Manufacturing Innovation Platform)
-// ---------------------------------------------------------------------------
 server.tool(
   'cesmii_status',
   'Get the CESMII SMIP connection status (configured, authenticated, endpoint).',
@@ -1293,9 +1285,7 @@ server.tool(
   }
 );
 
-// ---------------------------------------------------------------------------
 // i3X (CESMII Common Contextual Manufacturing Information API)
-// ---------------------------------------------------------------------------
 server.tool(
   'i3x_status',
   'Get the i3X connection status (configured base URL and server /info).',

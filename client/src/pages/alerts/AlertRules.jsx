@@ -6,6 +6,7 @@ import { useStore } from '@/store/store';
 import { useReadOnly, READ_ONLY_REASON } from '@/store/selectors';
 import { api } from '@/lib/api';
 import { usePolled } from '@/lib/usePolled';
+import { useNow } from '@/lib/useActiveAlarms';
 import { socket } from '@/lib/socket';
 import { useConflict } from '@/components/ConflictDialog';
 import { Button, Input, Field, Select, Banner, Dialog, EmptyState, IconButton, LoadingState, StatusText, Timestamp, Table, THead, Th, Tr, Td, useConfirm } from '@/components/ui';
@@ -15,17 +16,6 @@ import { EMPTY_RULE_FORM, RULE_LABEL, SEVERITY, STATUS_LABEL, VALUE_OPS, alertTo
 function countdown(ms) {
   const s = Math.max(0, Math.ceil(ms / 1000));
   return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`;
-}
-
-/** A clock that ticks once a second while `active`, so a countdown moves without refetching. */
-function useNow(active) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (!active) return undefined;
-    const t = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(t);
-  }, [active]);
-  return now;
 }
 
 /** One rule's recent events, loaded when its row is opened. */

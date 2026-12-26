@@ -47,7 +47,6 @@ const PV_TYPES = new Set([...POINT_TYPES, 6, 7, 12, 17, 21, 22, 23, 24, 28, 30, 
 const STATUS_TYPES = new Set([...POINT_TYPES, 12, 23, 24, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50]);
 const BINARY_TYPES = new Set([3, 4, 5]);
 const ANALOG_TYPES = new Set([0, 1, 2]);
-const MULTISTATE_TYPES = new Set([13, 14, 19]);
 
 function objectTypeName(type) {
   return OBJECT_TYPES[type] || String(type);
@@ -118,7 +117,6 @@ module.exports = {
   STATUS_TYPES,
   BINARY_TYPES,
   ANALOG_TYPES,
-  MULTISTATE_TYPES,
   parseAddress,
   formatAddress,
   parseObjectType,
