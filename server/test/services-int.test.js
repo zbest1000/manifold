@@ -257,3 +257,165 @@ test('Timebase: TVQ writes hit the real REST API and read back from the dataset'
   await insecure.close();
   await historians.closePools();
 });
+
+// ---- Exported EMQX rules ----------------------------------------------------------------
+// An export holds an EMQX rule per pipeline and the test vectors the real pipeline engine
+// produced. This test uses the export the way an engineer would: it creates the rules through
+// the EMQX REST API, publishes each vector input, and requires the broker to republish exactly
+// what the vector expects. Inputs the rule is documented to refuse must produce nothing.
+
+const EMQX_API = process.env.INTEGRATION_EMQX_API || `http://${EMQX_HOST}:18083/api/v5`;
+const EMQX_API_USER = process.env.INTEGRATION_EMQX_API_USER || 'admin';
+const EMQX_API_PASSWORD = process.env.INTEGRATION_EMQX_API_PASSWORD || 'public';
+
+const EXPORT_ROUTES = [
+  {
+    id: 'scale',
+    filter: 'ci-export/scale/+/raw/#',
+    target: { qos: 1, retain: false },
+    transforms: [{ type: 'repath', to: 'ci-export/out/scale/{3}/{5-}' }, { type: 'scale', mul: 0.1, add: 2 }, { type: 'envelope' }],
+    inputs: ['215', '21.5', '"30"', 'true', 'null', '{"v":7,"q":64}', '{"v":7,"t":1700000000000,"q":64}', 'plain text', '{"a":1}', ' 12 ']
+  },
+  {
+    id: 'fields',
+    filter: 'ci-export/fields/#',
+    target: { qos: 0, retain: false },
+    transforms: [
+      { type: 'repath', to: 'ci-export/out/fields/{topic}' },
+      { type: 'pick', fields: ['temp', 'rpm', 'state'] },
+      { type: 'rename', map: { temp: 'temperature' } },
+      { type: 'numeric', field: 'temperature' },
+      { type: 'scale', field: 'temperature', mul: 2 },
+      { type: 'set', values: { unit: 'degC', site: "d'or \u00e9" } }
+    ],
+    inputs: ['{"temp":"21","rpm":1480,"junk":1}', '{"temp":21.25,"state":"run"}', '{"temp":"abc"}', '{"rpm":5}', '5', '"text"', '{"temp":""}', '{"temp":null,"state":null}']
+  },
+  {
+    id: 'numbers',
+    filter: 'ci-export/numbers/+',
+    target: { qos: 1, retain: false },
+    transforms: [{ type: 'numeric' }, { type: 'repath', to: 'ci-export/out/numbers/{3}' }],
+    inputs: ['42', '"42"', '4.2e1', 'abc', '{"a":1}', 'true', '-0.5', '']
+  }
+];
+// Inputs the generated rule refuses by design (listed in brokers/emqx/README.md of an export).
+const EXPORT_REFUSED = [
+  { topic: 'ci-export/scale/a/raw/x', payload: Buffer.from([0xff, 0xfe, 0x00, 0x01]) },
+  { topic: 'ci-export/scale/a/raw/x', payload: Buffer.from('[1,2,3]') },
+  { topic: 'ci-export/fields/a', payload: Buffer.from('[{"temp":1}]') },
+  { topic: 'ci-export/numbers/a', payload: Buffer.from('0x10') }
+];
+
+test('EMQX: rules from an export republish exactly what the test vectors expect', OPTS(), async () => {
+  const fs = require('fs');
+  const os = require('os');
+  const path = require('path');
+  const mqtt = require('mqtt');
+  const ProfileStore = require('../services/profileStore');
+  const exportArtifacts = require('../services/exportArtifacts');
+
+  const profiles = new ProfileStore(fs.mkdtempSync(path.join(os.tmpdir(), 'manifold-export-int-')));
+  profiles.upsertBroker('b1', { name: 'ci-emqx', host: EMQX_HOST, port: EMQX_PORT });
+  const samples = {};
+  for (const r of EXPORT_ROUTES) {
+    profiles.upsertIn('pipelines', r.id, { name: `ci export ${r.id}`, enabled: true, source: { brokerId: 'b1', filter: r.filter }, transforms: r.transforms, target: { type: 'mqtt', brokerId: 'b1', ...r.target } });
+    const topic = r.filter.replace('+', 'a').replace('#', 'x/y');
+    samples[`pipeline:${r.id}`] = r.inputs.map((payload) => ({ topic, payload }));
+  }
+  const manager = new MqttManager({ emit() {} });
+  const created = [];
+  let headers;
+  let client;
+  try {
+    const built = await exportArtifacts.buildExport(
+      { selection: { pipelines: EXPORT_ROUTES.map((r) => r.id) }, artifacts: ['brokers'], brokerTargets: ['emqx'], samples },
+      { profiles, mqttManager: manager, version: 'ci' }
+    );
+    const file = (p) => built.files.find((f) => f.path === p).data;
+    const rules = JSON.parse(file('brokers/emqx/rules.json')).rules;
+    const vectors = JSON.parse(file('vectors/vectors.json')).items;
+    assert.strictEqual(rules.length, EXPORT_ROUTES.length);
+    assert.ok(rules.every((r) => r.coverage === 'full'), 'every route in this test translates in full');
+
+    const login = await fetch(`${EMQX_API}/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: EMQX_API_USER, password: EMQX_API_PASSWORD }) });
+    assert.strictEqual(login.status, 200, `EMQX API login failed: ${await login.clone().text()}`);
+    headers = { 'content-type': 'application/json', authorization: `Bearer ${(await login.json()).token}` };
+
+    for (const r of rules) {
+      const res = await fetch(`${EMQX_API}/rules`, { method: 'POST', headers, body: JSON.stringify(r.rule) });
+      const body = await res.json();
+      assert.strictEqual(res.status, 201, `EMQX rejected the rule for ${r.item}: ${JSON.stringify(body).slice(0, 800)}`);
+      created.push(body.id);
+    }
+
+    client = mqtt.connect(`mqtt://${EMQX_HOST}:${EMQX_PORT}`, { connectTimeout: 10_000 });
+    await new Promise((resolve, reject) => client.once('connect', resolve).once('error', reject));
+    const seen = [];
+    client.on('message', (topic, buf, pkt) => seen.push({ topic, buf, qos: pkt.qos, retain: pkt.retain }));
+    await client.subscribeAsync('ci-export/out/#', { qos: 1 });
+    // The rules are active once a probe message comes back republished.
+    assert.ok(
+      await until(async () => {
+        await client.publishAsync('ci-export/numbers/probe', '1', { qos: 1 });
+        await new Promise((r) => setTimeout(r, 150));
+        return seen.some((s) => s.topic === 'ci-export/out/numbers/probe');
+      }),
+      'the created rules must start republishing'
+    );
+    await new Promise((r) => setTimeout(r, 300));
+
+    const publishAndCollect = async (topic, buf, want) => {
+      seen.length = 0;
+      await client.publishAsync(topic, buf, { qos: 1 });
+      if (want) await until(() => seen.length >= want, 5000);
+      // Settle: also catches a message that should not have been published.
+      await new Promise((r) => setTimeout(r, want ? 100 : 400));
+      return seen.slice();
+    };
+
+    let compared = 0;
+    let silent = 0;
+    for (const item of vectors) {
+      for (const c of item.cases) {
+        const label = `${item.name} <- ${JSON.stringify(c.input.payloadText ?? c.input.payload)}`;
+        const buf = c.input.payloadEncoding === 'base64' ? Buffer.from(c.input.payload, 'base64') : Buffer.from(c.input.payloadText ?? String(c.input.payload), 'utf8');
+        const out = await publishAndCollect(c.input.topic, buf, c.expected.length);
+        assert.strictEqual(out.length, c.expected.length, `${label}: broker republished ${out.length} message(s), Manifold publishes ${c.expected.length}`);
+        if (!c.expected.length) {
+          silent++;
+          continue;
+        }
+        const e = c.expected[0];
+        assert.strictEqual(out[0].topic, e.topic, label);
+        assert.strictEqual(out[0].qos, Math.min(e.qos, 1), `${label}: QoS`);
+        assert.strictEqual(out[0].retain, false, label);
+        const text = out[0].buf.toString('utf8');
+        if (e.payloadEncoding === 'json') {
+          const got = JSON.parse(text);
+          const want = structuredClone(e.payload);
+          // Fields listed in arrivalTime hold the broker's receive time: check they are recent, then compare the rest.
+          for (const pointer of e.arrivalTime || []) {
+            const key = pointer.slice(1);
+            assert.ok(Math.abs(got[key] - Date.now()) < 120_000, `${label}: ${pointer} is the arrival time`);
+            got[key] = want[key];
+          }
+          assert.deepStrictEqual(got, want, label);
+        } else {
+          assert.strictEqual(text, e.payloadText ?? e.payload, label);
+        }
+        compared++;
+      }
+    }
+    assert.ok(compared >= 18, `compared ${compared} outputs`);
+    assert.ok(silent >= 3, `checked ${silent} inputs that publish nothing`);
+
+    for (const r of EXPORT_REFUSED) {
+      const out = await publishAndCollect(r.topic, r.payload, 0);
+      assert.deepStrictEqual(out.map((o) => [o.topic, o.buf.toString()]), [], `a refused input (${r.topic} ${r.payload.toString('hex')}) must publish nothing`);
+    }
+  } finally {
+    for (const id of created) await fetch(`${EMQX_API}/rules/${encodeURIComponent(id)}`, { method: 'DELETE', headers }).catch(() => {});
+    await client?.endAsync(true).catch(() => {});
+    manager.shutdown();
+  }
+});

@@ -141,6 +141,39 @@ server.tool(
   }
 );
 
+server.tool(
+  'exports_list',
+  'What can be exported as artifacts for building the same thing in another system: mappings, pipeline routes and models (id, name, enabled, summary), the artifact kinds (spec pack, Manifold bundle, broker rule configs) and the broker targets with how each was verified. Read-only.',
+  {},
+  async () => {
+    try {
+      return ok(await api('/api/exports'));
+    } catch (error) {
+      return fail(error);
+    }
+  }
+);
+
+server.tool(
+  'export_preview',
+  'Preview an export without building the archive: the files it would hold, per broker target which steps of each item were translated and which were not and why, the connections the items depend on, and warnings. Read-only; changes no setting and publishes nothing. The archive itself is downloaded in the UI or with POST /api/exports/download.',
+  {
+    selection: z
+      .object({ mappings: z.array(z.string()).optional(), pipelines: z.array(z.string()).optional(), models: z.array(z.string()).optional() })
+      .describe('Ids of the items to export, by kind. At least one id.'),
+    artifacts: z.array(z.enum(['spec', 'bundle', 'brokers'])).optional().describe('Artifact kinds. Default: all three.'),
+    brokerTargets: z.array(z.enum(['emqx', 'hivemq'])).optional().describe('Broker targets for the broker rule configs. Default: all.'),
+    includeSamples: z.boolean().optional().describe('Include sample inputs captured from the live topics and the outputs Manifold produces for them (real plant values). Default true.')
+  },
+  async (args) => {
+    try {
+      return ok(await api('/api/exports/preview', { method: 'POST', body: JSON.stringify(args) }));
+    } catch (error) {
+      return fail(error);
+    }
+  }
+);
+
 // MQTT
 server.tool(
   'mqtt_list_brokers',

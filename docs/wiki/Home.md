@@ -31,6 +31,7 @@ If you are installing for the first time, follow the **[Install guide](Install-G
 | **[IoT devices over MQTT](IoT-Devices-over-MQTT)** | Zigbee2MQTT, Z-Wave JS UI, Home Assistant discovery, Tasmota, Shelly, ChirpStack and The Things Stack devices from their MQTT traffic |
 | **[OPC UA](OPC-UA)** | Connecting, security and trust, browsing and monitoring |
 | **[Mapping to the UNS](Mapping-to-the-UNS)** | The mapping editor section by section, selecting tags by pick or by rule, per-tag settings, context, exact payloads from worked examples, quality, `_status` and `_meta`, deadband and heartbeat, profile mappings, preview, the direct historian target |
+| **[Exporting](Exporting)** | Export mappings, routes and models as a spec pack, a Manifold bundle and EMQX or HiveMQ rule configs, with sample inputs and the outputs Manifold produces; import a bundle into another Manifold |
 | **[Verifying on real hardware](Verifying-on-Real-Hardware)** | One ordered checklist per driver, for the IoT conventions and for a Timebase historian |
 | **[Tags and Sparkplug](Tags-and-Sparkplug)** | Browse tags, publish them into the UNS, run a Sparkplug primary host |
 | **[Alerts](Alerts)** | Alert rules and severities, active alarms and acknowledging them, the durable history and CSV export, what a restart does |

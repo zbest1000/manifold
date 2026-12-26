@@ -13,6 +13,7 @@ import MigrationReview, { MigrationBanner } from './tags/MigrationReview';
 import RetainedCleanup from './tags/RetainedCleanup';
 import MappingEditor from './tags/editor/MappingEditor';
 import TagsHelp from './tags/TagsHelp';
+import { ExportActions } from '@/components/exports/ExportActions';
 import { saveBinding, removeBinding } from './tags/tagsApi';
 import { useTagsData } from './tags/useTagsData';
 import { healthFallback, WARNING_LABEL } from './tags/bindingHealthView';
@@ -159,6 +160,7 @@ export default function Tags() {
         actions={
           <>
             <TagsHelp />
+            <ExportActions kind="mapping" onImported={() => loadBindings()} />
             {profiles.length > 0 && (
               <Button variant="secondary" onClick={() => setEditor({ srcType: 'device-profile', profileId: profiles[0].id })} disabled={readOnly} title={readOnly ? READ_ONLY_REASON : undefined}>
                 <Layers size={14} aria-hidden="true" /> Map a device profile

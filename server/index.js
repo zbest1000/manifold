@@ -90,6 +90,7 @@ const modelRoutes = require('./routes/models');
 const tagRoutes = require('./routes/tags');
 const deviceRoutes = require('./routes/devices');
 const iotRoutes = require('./routes/iot');
+const exportRoutes = require('./routes/exports');
 
 const app = express();
 // Behind a reverse proxy, name it (MANIFOLD_TRUST_PROXY: hop count or proxy addresses) so the rate limit,
@@ -498,6 +499,7 @@ app.use('/api/models', modelRoutes);
 app.use('/api/tags', tagRoutes);
 app.use('/api/devices', deviceRoutes);
 app.use('/api/iot', iotRoutes);
+app.use('/api/exports', exportRoutes);
 
 // GET /api/whoami — lets the client discover whether auth is on and what role
 // the caller holds, so the UI can render a read-only badge and disable mutation

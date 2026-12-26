@@ -77,6 +77,15 @@ route does:
 > JSON object as text and the history cannot be trended. A mapping's *direct historian target* does
 > not have this problem.
 
+## Exporting routes and models
+
+**Export** in the page header, or the export button in a row, produces a ZIP for building the same
+route or model in another system: a written specification with the topic tree and schemas, a bundle
+another Manifold imports, EMQX and HiveMQ rule configs for routes, and sample inputs with the exact
+outputs Manifold produces for them. **Import bundle** loads such a bundle; every imported item
+arrives switched off. Models get no broker rule, because a model keeps the latest value of several
+topics and a broker rule works on one message at a time. See [Exporting](Exporting).
+
 ## Transform reference
 
 | Transform | Effect | Example |

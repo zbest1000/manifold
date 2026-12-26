@@ -153,6 +153,16 @@ appear as banners with **Go to tag**. The preview calls
 `POST /api/tags/bindings/preview`; nothing is stored or published until you save, and a
 viewer can use it.
 
+## Exporting a mapping
+
+**Export** in the header of the Tags page, or the export button in a row of the **Mappings** tab,
+produces a ZIP that describes the mapping for people who build the namespace elsewhere: every
+published topic with its source, data type, unit, scale and limits (`tags.csv`), JSON Schemas for
+the payloads (or the Sparkplug B group, node, device and metric structure), a bundle another
+Manifold imports, and sample inputs with the exact outputs. A mapping gets no broker rule: it
+reports by exception and publishes `_status` and `_meta`, which a per-message broker rule cannot
+do. **Import bundle** is next to it. See [Exporting](Exporting).
+
 ## Path is not address
 
 A tag has a device **address** (`DB10.DBD4`, `40012`,

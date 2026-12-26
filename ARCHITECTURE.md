@@ -49,7 +49,7 @@ reach the backend only through the REST API (and, for the browser, Socket.IO).
 flowchart LR
     subgraph clients["Clients"]
         UI["Browser: client/<br/>React SPA, Zustand store"]
-        MCP["MCP process: mcp/index.js<br/>83 tools over stdio"]
+        MCP["MCP process: mcp/index.js<br/>85 tools over stdio"]
     end
 
     subgraph main["Main process: server/index.js"]
@@ -1559,6 +1559,11 @@ and the POSTs marked *viewer*. Regenerate this table with
 | `GET` | `/api/system/discovery/results` | Candidates found by the last scan |
 | `GET` | `/api/system/config/export` | Config as code (secrets stripped; devices and profiles included) |
 | `POST` | `/api/system/config/import` | Import a config, validated whole before it is applied (merge by id) |
+| `GET` | `/api/exports` | Mappings, routes and models that can be exported, artifact kinds and broker targets |
+| `POST` | `/api/exports/preview` | File list, coverage per broker target and warnings of an export, without the archive (*viewer*) |
+| `POST` | `/api/exports/download` | The export as one ZIP: spec pack, Manifold bundle, broker rule configs, test vectors (*viewer*) |
+| `POST` | `/api/exports/bundle/inspect` | What a Manifold bundle holds and which connections it needs on this instance (*viewer*) |
+| `POST` | `/api/exports/bundle/import` | Import a bundle with every dependency mapped; all or nothing, items stored switched off |
 | `GET` | `/api/mqtt/brokers` | List broker connections (with `posture` summary, `canaryState` and `intake`) |
 | `GET` | `/api/mqtt/presets` | Public test-broker presets for the connect form |
 | `GET` | `/api/mqtt/brokers/:brokerId/posture` | Security posture findings (read-only assessment, nothing probed) |
@@ -1777,7 +1782,7 @@ uses returns 409.
 
 ## MCP tools
 
-83 tools, covering reads and mutations across the whole backend. There are no
+85 tools, covering reads and mutations across the whole backend. There are no
 device-specific tools yet: devices and profiles are managed through the REST API
 and the UI. `binding_save` accepts `device`, `device-profile`, `opcua`, `sparkplug`, `mqtt`
 and `iot` sources, and passes the selection rules, overrides, fields and context options
@@ -1788,6 +1793,7 @@ authenticated REST API (and therefore the same audit log) as the UI.
 | Group | Tools |
 | --- | --- |
 | System & config | `system_status` · `discover_scan` · `discover_results` · `discovery_stop` · `config_export` · `config_import` |
+| Exports | `exports_list` · `export_preview` |
 | MQTT | `mqtt_list_brokers` · `mqtt_connect` · `mqtt_disconnect` · `mqtt_list_topics` · `mqtt_get_messages` · `mqtt_sparkplug_topology` · `mqtt_sys_stats` · `mqtt_broker_posture` · `mqtt_broker_canary` · `mqtt_broker_presets` · `mqtt_resolve_subscriptions` · `mqtt_topic_tree` · `mqtt_admin_pubsub` · `mqtt_subscribe` · `mqtt_publish` |
 | UNS | `uns_tree` · `uns_lint` · `uns_events` · `mount_save` · `mount_delete` |
 | Pipelines | `pipelines_list` · `pipeline_preview` · `pipeline_save` · `pipeline_delete` |

@@ -20,6 +20,7 @@ Manifold is a self-hosted web application that reads live data from your plant's
 - **Read PLCs, meters and controllers without risking a write.** The device drivers can only send read requests (Modbus TCP, Siemens S7, EtherNet/IP and more), and OPC UA servers are browsed and subscribed to, never written.
 - **Build a Unified Namespace (UNS)**, meaning one topic tree on a broker where every asset publishes under a predictable path such as `acme/dallas/line4/filler/temperature`, with units, quality and timestamps, as plain values, JSON envelopes or Sparkplug B.
 - **Reshape messy topics** into clean ones with pipelines (filter, rename, scale, repath) and merge several topics into one object per asset (models).
+- **Hand the result to other systems.** Export a mapping, pipeline or model as a specification (topic tree, tag list, JSON Schemas, AsyncAPI), as a bundle another Manifold imports, and as EMQX or HiveMQ rule configs, with sample inputs and the exact outputs Manifold produces for them. See [Exporting](docs/wiki/Exporting.md).
 - **Keep history** in InfluxDB, TimescaleDB or Timebase. Data is buffered on disk while the historian is down and delivered oldest first when it comes back.
 - **Get alarms** on silent topics, new topics and value thresholds, acknowledge them, and keep a history that survives restarts.
 - **Let an AI agent work with the same data** through the included MCP server, under the same tokens and audit log as the web UI.
@@ -256,7 +257,7 @@ Limits and their settings are explained in [Operations: limits](docs/wiki/Operat
 
 <!-- site:mcp:start -->
 
-The MCP server (`mcp/`) lets an MCP client such as an AI agent use Manifold through its REST API: 83 tools for brokers, topics, the UNS, pipelines, historians, mappings, alerts, IoT devices, OPC UA, CESMII and i3X. There are no device or device-profile management tools yet.
+The MCP server (`mcp/`) lets an MCP client such as an AI agent use Manifold through its REST API: 85 tools for brokers, topics, the UNS, pipelines, historians, mappings, exports, alerts, IoT devices, OPC UA, CESMII and i3X. There are no device or device-profile management tools yet.
 
 <!-- site:mcp:end -->
 

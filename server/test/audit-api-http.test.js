@@ -141,7 +141,11 @@ const VIEWER_POSTS = new Set([
   'POST /api/i3x/related',
   'POST /api/i3x/value',
   'POST /api/i3x/history',
-  'POST /api/cesmii/history'
+  'POST /api/cesmii/history',
+  // Exports read settings and the topic store and write nothing; only bundle/import changes settings.
+  'POST /api/exports/preview',
+  'POST /api/exports/download',
+  'POST /api/exports/bundle/inspect'
 ]);
 // GETs a viewer may not read.
 const ADMIN_ONLY_GETS = new Set(['GET /api/audit']);

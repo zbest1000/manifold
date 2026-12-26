@@ -10,6 +10,7 @@ import { useEngineMetrics, useTvqSample } from './hooks';
 import { BrokerSelect, Count, HeadHint, ListState, TabToolbar } from './shared';
 import { useConflict } from '@/components/ConflictDialog';
 import TransformRow from './TransformRow';
+import { ExportItemButton } from '@/components/exports/ExportActions';
 import { COUNTER_HELP, TRANSFORM_META, blankRoute, brokenSummary, brokerName, cloneRoute, hasTvqNumeric, moveItem, newTransform, routeFlow, routeSaveable, routeState, stripTransformIds, withTransformIds } from './helpers';
 
 /** Routes: source filter, transform chain, target; one row per route with its state and counters. */
@@ -242,6 +243,7 @@ export default function RoutesTab({ brokers }) {
                     <Td align="right" className="w-24 whitespace-nowrap">
                       <span className="inline-flex items-center justify-end gap-0.5">
                         <IconButton icon={route.enabled ? Power : Play} label={route.enabled ? `Pause route ${name}` : `Resume route ${name}`} size={14} onClick={() => toggle(route)} {...ro} />
+                        <ExportItemButton kind="pipeline" id={route.id} what={`route ${name}`} />
                         <IconButton icon={Pencil} label={`${readOnly ? 'View' : 'Edit'} route ${name}`} size={14} onClick={() => openEditor(cloneRoute(route))} />
                         <IconButton icon={Trash2} label={`Delete route ${name}`} size={14} className="hover:bg-bad/10 hover:text-bad" onClick={() => remove(route)} {...ro} />
                       </span>
