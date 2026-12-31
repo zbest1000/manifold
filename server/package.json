@@ -24,7 +24,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "aedes": "^1.2.0",
+    "aedes": "^2.2.1",
     "eslint": "^10.17.0",
     "globals": "^17.15.1",
     "node-opcua": "^2.198.1",
