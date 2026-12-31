@@ -16,7 +16,7 @@
     "express-rate-limit": "^8.7.6",
     "helmet": "^8.3.0",
     "mqtt": "^5.18.1",
-    "node-opcua-client": "^2.198.1",
+    "node-opcua-client": "^2.198.5",
     "pg": "^8.23.1",
     "protobufjs": "^8.8.1",
     "socket.io": "^4.8.4",
@@ -27,7 +27,7 @@
     "aedes": "^1.2.0",
     "eslint": "^10.17.0",
     "globals": "^17.15.1",
-    "node-opcua": "^2.198.1",
+    "node-opcua": "^2.198.5",
     "nodemon": "^3.1.14",
     "socket.io-client": "^4.8.4"
   },
